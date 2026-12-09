@@ -7,7 +7,12 @@ Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit L
 - `dsp/`: Engine komplett (8 Stimmen × 3 Osz., 6 Modi, Touch-Hüllkurve, DRONE, MOD-Stimme als LFO, 2 FX-Slots/Stimme,
   Röhre + SVF mit 7 Karten L/R, LINK, Routing STEREO/DUAL MONO/CHAIN, Quantisierung inkl. EDOs, KEYS VOICE/PITCH, 2 LFOs,
   Matrix 8 Slots, Gehörschutz −3 dBFS, 8 Einzelausgänge), 179 Parameter (`tools/gen_params.py`), 12 Presets
-- `tests/engine_tests.cpp`: alles grün (Presets, Blockgrößen, Sweeps, Modi/FX/Karten/Routing, Screaming-Patch, langes Release, MOD stumm, DRONE, PITCH)
+- Klang auf Drones getrimmt (10.12.2026, Recherche: Schwebung durch leichte Verstimmung, langsame Bewegung, lange Hüllkurven,
+  Wärme = Bässe/Mitten präsent + Höhen sanft, Analog-Drift, Stereo-Breite): Drift + Toleranz je Oszillator, Mindest-Schwebung ~3 Cent,
+  Timbre-Atmen, Stereo-Anteil je Stimme (x.side, L+/R−), SUPER = 7 Saws, Warm-Tiefpass 8,5 kHz je Stimme, nach dem Filter
+  Low-Shelf +2,5 dB/140 Hz, −3 dB über 6 kHz, Tape-Sättigung; Cutoff wandert je Seite langsam. Defaults: ENV 0.7, CTL2 0.4, CUT 0.68, BITE 0.32.
+  Presets alle als Drones. Demo/Messung: `tools/demo/drone_demo.cpp` (WAV je Programm + Pegel, Bänder, L/R-Korrelation, Bewegung).
+- `tests/engine_tests.cpp`: alles grün (Presets, Blockgrößen, Sweeps, Modi/FX/Karten/Routing, Screaming-Patch, langes Release, MOD stumm, DRONE, PITCH, Drone-Breite/Mono/Bewegung je Modus, jedes Programm langsam an- und abschwellend)
 - GUI = Toms gemaltes Panel-Bild (tools/panel/source.png, 1536 x 1024, 9.12.2026 "das ist cleaner"). `python3 tools/panel/make_background.py`
   macht daraus res/panel.jpg (Fader, Kippschalter, Knopf-Zeiger, falsche/verwürfelte Schriften raus; Orange/Rot → Cyan),
   res/tubeglow.png (Lichtmaske der drei Röhren) und src/ui/PanelGeo.h (Knopfpositionen per Hough-Kreisen gemessen).

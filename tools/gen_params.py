@@ -31,10 +31,10 @@ for v in range(1, 9):
     P(p + "TUNE", n + "tune", s + "TUNE", "V%d Tune" % v, default=TUNE[v - 1])
     P(p + "WAV", n + "wav", s + "WAV", "V%d Wav" % v, default=0.25)
     P(p + "CTL1", n + "ctl1", s + "CTL1", "V%d Ctl1" % v, default=0.3)
-    P(p + "CTL2", n + "ctl2", s + "CTL2", "V%d Ctl2" % v, default=0.2)
+    P(p + "CTL2", n + "ctl2", s + "CTL2", "V%d Ctl2" % v, default=0.4)
     P(p + "AMP", n + "amp", s + "AMP", "V%d Amp" % v, default=0.7)
     P(p + "PAN", n + "pan", s + "PAN", "V%d Pan" % v, "K_BIP", default=PAN[v - 1])
-    P(p + "ENV", n + "env", s + "ENV", "V%d Env" % v, default=0.35)
+    P(p + "ENV", n + "env", s + "ENV", "V%d Env" % v, default=0.7)
     P(p + "DRONE", n + "drone", s + "DRONE", "V%d Drone" % v, "K_SW", default=0)
     P(p + "MOD", n + "mod", s + "MOD", "V%d Mod" % v, "K_SW", default=0)
     P(p + "MODE", n + "mode", s + "MODE", "V%d Mode" % v, "K_CH", "CH_MODE", default=0)
@@ -47,9 +47,9 @@ for v in range(1, 9):
 # the stereo tube (BITE), the analog filter (VCF), the effects (FX): a left and a right side
 for side, nm in (("L", "LEFT"), ("R", "RIGHT")):
     p, n = side + "_", side.lower() + "_"
-    P(p + "BITE", n + "bite", nm + " BITE", side + " Bite", default=0.25)
+    P(p + "BITE", n + "bite", nm + " BITE", side + " Bite", default=0.32)
     P(p + "RESO", n + "reso", nm + " RESO", side + " Reso", default=0.2)
-    P(p + "CUT", n + "cut", nm + " CUTOFF", side + " Cutoff", default=0.85)
+    P(p + "CUT", n + "cut", nm + " CUTOFF", side + " Cutoff", default=0.68)
     P(p + "CTL1", n + "ctl1", nm + " FX CTL1", side + " Fx Ctl1", default=0.5)
     P(p + "CTL2", n + "ctl2", nm + " FX CTL2", side + " Fx Ctl2", default=0.5)
     P(p + "MIX", n + "mix", nm + " FX MIX", side + " Fx Mix", default=0.35)

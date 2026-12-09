@@ -8,6 +8,7 @@
  *   engine_tests bench                                 the CPU, each program
  *   engine_tests render <program> <seconds> <out.wav>  to listen (all eight voices played from 0.5 s) */
 #include "drohne.h"
+#include "maps.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -252,6 +253,48 @@ int main(int argc, char **argv)
                 e.noteOn(36, 0.9f), e.noteOn(48, 0.9f), e.noteOn(55, 0.9f);
         }, false);
         CHECK(s.rms > 0.005, "KEYS = PITCH: silent (rms %.5f)", s.rms);
+    }
+
+    /* made for drones: one voice held in the middle is wide (its oscillators heard apart left and right) but stays whole
+       in mono, and it moves (the beating and the drift: the level is never still); every program swells in slowly */
+    for (int mode = 0; mode < 5; mode++) {
+        Engine e;
+        e.prepare(48000);
+        e.set(V1_MODE, (float)mode);
+        e.set(V1_PAN, 0.5f);
+        e.set(L_MIX, 0.0f);
+        e.set(V1_DRONE, 1.0f);
+        const int N = 48000 * 6;
+        std::vector<float> L(N), R(N);
+        for (int k = 0; k < N; k += 256)
+            e.render(&L[k], &R[k], 256);
+        double lr = 0, ll = 0, rr = 0, mono = 0;
+        std::vector<double> env;
+        double acc2 = 0;
+        for (int i = N / 2; i < N; i++) {
+            lr += L[i] * R[i], ll += L[i] * L[i], rr += R[i] * R[i];
+            double m = 0.5 * (L[i] + R[i]);
+            mono += m * m;
+            acc2 += m * m;
+            if ((i - N / 2) % 2400 == 2399)
+                env.push_back(10.0 * std::log10(acc2 / 2400 + 1e-12)), acc2 = 0;
+        }
+        const double corr = lr / std::sqrt(ll * rr + 1e-12), monoKeep = mono / (0.5 * (ll + rr) + 1e-12);
+        double lo = 1e9, hi = -1e9;
+        for (double v : env)
+            lo = std::min(lo, v), hi = std::max(hi, v);
+        CHECK(corr < 0.97, "drone: mode %d not wide (L/R correlation %.3f)", mode, corr);
+        CHECK(monoKeep > 0.55, "drone: mode %d falls apart in mono (%.2f)", mode, monoKeep);
+        CHECK(hi - lo > 0.15, "drone: mode %d does not move (%.2f dB)", mode, hi - lo);
+    }
+    for (int pr = 0; pr < numPresets(); pr++) {
+        std::vector<float> v(NPARAMS);
+        presetValues(pr, v.data());
+        for (int i = 0; i < NV; i++)
+            if (!(v[V1_MOD + i * VSTRIDE] >= 0.5f))
+                CHECK(map::attack(v[V1_ENV + i * VSTRIDE]) > 0.5f && map::release(v[V1_ENV + i * VSTRIDE]) > 1.5f,
+                      "%s: voice %d not a drone's swell (attack %.2f s, release %.2f s)", presetName(pr), i + 1,
+                      map::attack(v[V1_ENV + i * VSTRIDE]), map::release(v[V1_ENV + i * VSTRIDE]));
     }
 
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);

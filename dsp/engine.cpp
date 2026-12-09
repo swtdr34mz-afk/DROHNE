@@ -118,7 +118,13 @@ struct Lfo {
 };
 
 struct Voice {
-    float ph[3] = {0.0f, 0.31f, 0.67f}, fb = 0.0f, drift[3] = {}, driftTo[3] = {};
+    float ph[8] = {0.0f, 0.31f, 0.67f, 0.13f, 0.52f, 0.86f, 0.44f, 0.71f}, fb = 0.0f;
+    /* the analog in it: per oscillator a static tolerance (cents) and a slow wander (two smoothing stages: no jitter) */
+    float trim[8] = {}, drift[8] = {}, drift1[8] = {}, driftTo[8] = {};
+    float wob = 0.0f, wob1 = 0.0f, wobTo = 0.0f;   /* the timbre breathing, very slowly */
+    float side[BLK] = {};                          /* the stereo part (L +, R -): the oscillators heard apart */
+    float lpM = 0.0f, lpS = 0.0f;                  /* the warm one-pole on both */
+    float apx = 0.0f, apy = 0.0f;                  /* RESO: the fundamental turned a quarter for the sides */
     Svf rs[3], nf;
     float env = 0.0f, envBlk = 0.0f;
     bool key = false;
@@ -139,12 +145,15 @@ struct Voice {
 
 struct Side {
     float s1 = 0.0f, s2 = 0.0f, ldr = 0.0f, capz = 0.0f, dcx = 0.0f, dcy = 0.0f;
+    float cw = 0.0f, cw1 = 0.0f, cwTo = 0.0f;      /* the cutoff's slow wander (each side its own) */
+    float wLo = 0.0f, wHi = 0.0f;                  /* the warmth: a low shelf up, the top gently down */
     EffectSlot fx;
     int fxSel = -1;
     float in[BLK] = {}, wet[BLK] = {};
     void clear()
     {
         s1 = s2 = ldr = capz = dcx = dcy = 0.0f;
+        wLo = wHi = 0.0f;
         fx.clear();
     }
 };
@@ -187,6 +196,8 @@ struct Impl {
             x.fb = 0.0f;
             x.dcx = x.dcy = 0.0f;
             x.hold = 0.0f;
+            x.lpM = x.lpS = x.apx = x.apy = 0.0f;
+            std::memset(x.side, 0, sizeof x.side);
             for (auto &r : x.rs)
                 r.clear();
             x.nf.clear();
@@ -335,6 +346,7 @@ struct Impl {
             x.envBlk = x.env;
             if (e0 == 0.0f && x.env == 0.0f) {   /* silent: nothing to compute, the effects' tails still run */
                 std::memset(x.buf, 0, sizeof x.buf);
+                std::memset(x.side, 0, sizeof x.side);
             } else {
                 float semis = ip(KEYS) == 1 && x.note >= 0 ? x.noteSemis + map::pitchOffset(tuneK) : map::tuneSemis(tuneK);
                 semis = quantise(semis, quant) + vm[i][0] * 24.0f + bendSemis;
@@ -379,9 +391,10 @@ struct Impl {
             float bL = std::cos((-pan * 0.7f + 1.0f) * PI * 0.25f), bR = std::sin((-pan * 0.7f + 1.0f) * PI * 0.25f);
             const bool own = sepOn[i];
             const bool inMix = !(own && split);
+            const float sk = 0.55f + 0.45f * keep;   /* the oscillators' stereo part (not through the voice's effects) */
             for (int n = 0; n < BLK; n++) {
-                float d = dry[n] * keep, w = x.buf[n] - d;
-                float l = d * aL + w * bL, r = d * aR + w * bR;
+                float d = dry[n] * keep, w = x.buf[n] - d, sd = x.side[n] * sk;
+                float l = d * aL + w * bL + sd * aL, r = d * aR + w * bR - sd * aR;
                 sepB[i][0][n] = l;
                 sepB[i][1][n] = r;
                 if (inMix) {
@@ -467,7 +480,11 @@ struct Impl {
         int fx = std::min(NFX - 1, std::max(0, ip(L_FX + o)));
         const int ftype = ip(FTYPE), card = ip(CARD);
         float gain = map::biteGain(bite), norm = 0.5f / ftanh(gain * 0.5f);
-        float fc = map::filterHz(cut) * (1.0f + S.ldr * (card == 5 ? 0.6f : 0.0f));
+        if ((clock & 4095) == (unsigned)(s * 2048))   /* every ~1.4 s a new place to wander to */
+            S.cwTo = rng.bi();
+        S.cw1 += (S.cwTo - S.cw1) * 0.0004f;
+        S.cw += (S.cw1 - S.cw) * 0.0004f;
+        float fc = map::filterHz(cut) * (1.0f + S.ldr * (card == 5 ? 0.6f : 0.0f)) * map::ex2(S.cw * 0.07f);
         float gg = std::tan(PI * clampf(fc, 20.0f, sr * 0.45f) / sr);
         float kk = 2.0f - 1.97f * std::pow(reso, 0.7f);
         if (card == 5)                   /* LDR: the resonance blooms as the sound fades (a lazy cell) */
@@ -497,8 +514,16 @@ struct Impl {
             S.fxSel = fx;
         }
         S.fx.process(S.in, S.wet, BLK, c1, c2, 0.5f);
-        for (int n = 0; n < BLK; n++)
-            out[n] = S.in[n] + (S.wet[n] - S.in[n]) * mix;
+        /* the warmth: the body up (a low shelf, about +2.5 dB under 140 Hz), the top laid down (about -3 dB over 6 kHz),
+           a soft, slightly uneven saturation (tape-like: a touch of even harmonics) */
+        const float aLo = 1.0f - std::exp(-2.0f * PI * 140.0f / sr), aHi = 1.0f - std::exp(-2.0f * PI * 6000.0f / sr);
+        for (int n = 0; n < BLK; n++) {
+            float y = S.in[n] + (S.wet[n] - S.in[n]) * mix;
+            S.wLo += aLo * (y - S.wLo);
+            S.wHi += aHi * (y - S.wHi);
+            y += 0.33f * S.wLo - 0.3f * (y - S.wHi);
+            out[n] = ftanh(y * 0.85f) / 0.85f + 0.035f * y * y / (1.0f + y * y);
+        }
     }
 
     static float card_(float st, int card, Side &S)
@@ -513,81 +538,121 @@ struct Impl {
         }
     }
 
-    /* a voice's three oscillators, BLK samples into x.buf, the envelope ramped from e0 to e1 */
+    /* a voice's oscillators, BLK samples into x.buf (and their stereo part into x.side), the envelope ramped from e0 to
+     * e1. Made for drones: every oscillator drifts like an analog one (a static tolerance of a few cents and a slow
+     * wander), two of them never quite agree (a slow beating even with CTL1 at zero), the timbre breathes very slowly,
+     * and the oscillators are heard apart left and right (a wide, moving carpet, mono-safe: L + R is the voice). */
     void renderVoice(Voice &x, int mode, float hz, float w, float c1, float c2, float amp, float e0, float e1)
     {
+        /* the drift: a new place to wander to now and then (each oscillator its own time), smoothed twice */
+        const int nOsc = mode == MO_SUPER ? 7 : 3;
+        for (int o = 0; o < nOsc; o++) {
+            if (((clock + (long)o * 977) & 2047) == 0)
+                x.driftTo[o] = x.rng.bi();
+            x.drift1[o] += (x.driftTo[o] - x.drift1[o]) * 0.0006f;
+            x.drift[o] += (x.drift1[o] - x.drift[o]) * 0.0006f;
+        }
+        if ((clock & 8191) == 0)
+            x.wobTo = x.rng.bi();
+        x.wob1 += (x.wobTo - x.wob1) * 0.00015f;
+        x.wob += (x.wob1 - x.wob) * 0.00015f;
+        auto cents = [&](int o, float depth) { return map::ex2((x.trim[o] + x.drift[o] * depth) / 1200.0f); };
+        w = sat01(w + 0.035f * x.wob);
         const float dt = clampf(hz / sr, 0.0f, 0.45f);
         float r[3] = {1.0f, 1.0f, 1.0f};
         if (mode == MO_CHORD) {
             int c = std::min(9, (int)(w * 10.0f));
-            for (int o = 0; o < 3; o++) {
-                if ((clock & 63) == 0)
-                    x.driftTo[o] = x.rng.bi();
-                x.drift[o] += (x.driftTo[o] - x.drift[o]) * 0.02f;
-                r[o] = CHORD[c][o] * map::ex2(x.drift[o] * c2 * 0.15f / 12.0f);
-            }
+            for (int o = 0; o < 3; o++)
+                r[o] = CHORD[c][o] * cents(o, 4.0f + c2 * 15.0f);
         }
         if (mode == MO_RESO) {
             static const float IN[3] = {1.0f, 2.756f, 5.404f};
             float q = 2.0f + c1 * c1 * 250.0f;
             for (int o = 0; o < 3; o++)
-                x.rs[o].set(hz * lerp((float)(o + 1), IN[o], w), q, sr);
+                x.rs[o].set(hz * lerp((float)(o + 1), IN[o], w) * cents(o, 3.0f), q, sr);
         }
         if (mode == MO_NOISE)
             x.nf.set(hz * 2.0f, 0.5f + c1 * c1 * 30.0f, sr);
-        const float det = c1 * c1 * (mode == MO_SUPER ? 0.06f : 0.04f);
+        /* the beating: a floor of about 3 cents, CTL1 opens it up (the breathing of the timbre widens it a little) */
+        const float det = (0.0018f + c1 * c1 * (mode == MO_SUPER ? 0.05f : 0.035f)) * (1.0f + 0.15f * x.wob);
         const float fmR = FM_RATIO[std::min(9, (int)(w * 10.0f))], idx = c1 * c1 * 1.0f;
         const int holdN = 1 + (int)(c2 * c2 * 40.0f);
+        const float aw = 1.0f - std::exp(-2.0f * PI * 8500.0f / sr);   /* the warm one-pole: no glassy top */
+        const float tq = std::tan(PI * clampf(hz, 10.0f, sr * 0.4f) / sr), apA = (tq - 1.0f) / (tq + 1.0f);
+        /* SUPER: seven saws spread like the classic supersaw (the outer ones further), the drift on each */
+        static const float SPREAD[7] = {0.0f, -0.11f, 0.11f, -0.34f, 0.34f, -1.0f, 1.0f};
+        static const float SIDEW[7] = {0.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, -1.0f};
+        float dS[7];
+        if (mode == MO_SUPER)
+            for (int o = 0; o < 7; o++)
+                dS[o] = clampf(dt * (1.0f + SPREAD[o] * det) * cents(o, 3.0f), 0.0f, 0.45f);
+        const float d0 = dt * cents(0, 3.0f), d1 = dt * (1.0f + det) * cents(1, 3.0f), d2 = dt * 0.5f * cents(2, 2.0f);
         for (int n = 0; n < BLK; n++) {
-            float s = 0.0f;
+            float s = 0.0f, sd = 0.0f;
             switch (mode) {
-            case MO_WAVE: {
-                float d1 = dt * (1.0f + det), d2 = dt * 0.5f;
-                s = morph(w, x.ph[0], dt) + 0.8f * morph(w, x.ph[1], d1) + c2 * 0.9f * morph(w, x.ph[2], d2);
-                s *= 0.5f;
-                step(x.ph[0], dt);
+            case MO_WAVE: {              /* two waves a hair apart, a sub an octave down (CTL2) */
+                float A = morph(w, x.ph[0], d0), B = morph(w, x.ph[1], d1), C = morph(w, x.ph[2], d2);
+                s = 0.5f * (A + 0.85f * B + c2 * 0.95f * C);
+                sd = 0.22f * (0.85f * B - A);
+                step(x.ph[0], d0);
                 step(x.ph[1], d1);
                 step(x.ph[2], d2);
                 break;
             }
             case MO_SUPER: {
-                float d1 = dt * (1.0f - det), d2 = dt * (1.0f + det);
-                auto vo = [&](float ph, float d) { return lerp(sawB(ph, d), sqrB(ph, d, 0.5f), w); };
-                s = (vo(x.ph[0], dt) + vo(x.ph[1], d1) + vo(x.ph[2], d2)) * 0.4f;
-                s += c2 * 0.5f * (x.ph[0] < 0.5f ? fsin01(x.ph[0] * 0.5f) : -fsin01(x.ph[0] * 0.5f));
-                step(x.ph[0], dt);
-                step(x.ph[1], d1);
-                step(x.ph[2], d2);
+                for (int o = 0; o < 7; o++) {
+                    float v = lerp(sawB(x.ph[o], dS[o]), sqrB(x.ph[o], dS[o], 0.5f), w) * (o == 0 ? 1.0f : 0.78f);
+                    s += v;
+                    sd += v * SIDEW[o];
+                    step(x.ph[o], dS[o]);
+                }
+                s *= 0.22f;
+                sd *= 0.1f;
+                s += c2 * 0.5f * (x.ph[7] < 0.5f ? fsin01(x.ph[7] * 0.5f) : -fsin01(x.ph[7] * 0.5f));   /* a round sub */
+                step(x.ph[7], d0 * 0.5f);
                 break;
             }
             case MO_FM: {
                 float m = fsin01(x.ph[1] + x.fb * c2 * 0.35f);
                 x.fb = m;
-                s = 0.6f * fsin01(x.ph[0] + idx * m) + 0.4f * fsin01(x.ph[2] + idx * 0.7f * m);
-                step(x.ph[0], dt);
+                float A = fsin01(x.ph[0] + idx * m), B = fsin01(x.ph[2] + idx * 0.7f * m);
+                s = 0.6f * A + 0.4f * B;
+                sd = 0.2f * (B - A);
+                step(x.ph[0], d0);
                 step(x.ph[1], clampf(dt * fmR, 0.0f, 0.45f));
-                step(x.ph[2], dt * 1.003f);
+                step(x.ph[2], dt * (1.0f + det * 0.7f) * cents(2, 3.0f));
                 break;
             }
             case MO_RESO: {
-                float ex = x.rng.bi() * (0.3f + 0.7f * c2) + (1.0f - c2) * 0.5f * sawB(x.ph[0], dt);
-                step(x.ph[0], dt);
+                float ex = x.rng.bi() * (0.3f + 0.7f * c2) + (1.0f - c2) * 0.5f * sawB(x.ph[0], d0);
+                step(x.ph[0], d0);
+                float b3[3];
                 for (int o = 0; o < 3; o++) {
                     float lp, bp, hp;
                     x.rs[o].run(ex, lp, bp, hp);
-                    s += bp * x.rs[o].k * (o == 0 ? 1.0f : 0.6f);
+                    b3[o] = bp * x.rs[o].k * (o == 0 ? 1.0f : 0.6f);
+                    s += b3[o];
                 }
                 s *= 1.2f;
+                /* the sides: the fundamental a quarter turned (an allpass at its pitch), the partials placed apart */
+                const float q4 = apA * b3[0] + x.apx - apA * x.apy;
+                x.apx = b3[0];
+                x.apy = q4;
+                sd = 0.42f * q4 - 0.5f * b3[1] + 0.4f * b3[2];
                 break;
             }
-            case MO_CHORD:
+            case MO_CHORD: {
+                float o3[3];
                 for (int o = 0; o < 3; o++) {
                     float d = clampf(dt * r[o], 0.0f, 0.45f);
-                    s += morph(c1, x.ph[o], d);
+                    o3[o] = morph(c1, x.ph[o], d);
+                    s += o3[o];
                     step(x.ph[o], d);
                 }
                 s *= 0.4f;
+                sd = 0.16f * (o3[2] - o3[0]);
                 break;
+            }
             default: {                   /* NOISE: coloured (LP - BP - HP), crushed */
                 if (x.holdCnt <= 0.0f) {
                     float lp, bp, hp;
@@ -600,8 +665,12 @@ struct Impl {
                 s = x.hold * 0.8f;
             }
             }
+            x.lpM += aw * (s - x.lpM);
+            x.lpS += aw * (sd - x.lpS);
             float e = e0 + (e1 - e0) * (float)(n + 1) / (float)BLK;
-            x.buf[n] = ftanh(s * 1.1f) * amp * e;
+            const float m = ftanh(x.lpM * 1.1f);
+            x.buf[n] = m * amp * e;
+            x.side[n] = x.lpS * (1.0f - 0.25f * m * m) * amp * e;   /* (as the voice saturates, its sides narrow a little) */
         }
     }
 };
@@ -622,6 +691,8 @@ void Engine::prepare(double sampleRate)
         x.fx2.prepare(d->sr, seed++);
         x.fx1Sel = x.fx2Sel = -1;
         x.rng.seed(seed++ * 2654435761u);
+        for (int o = 0; o < 8; o++)   /* each oscillator a little off, as built: a few cents */
+            x.trim[o] = o == 0 ? 0.0f : x.rng.bi() * 3.5f;
         x.semis = -1.0f;
     }
     for (auto &s : d->side) {
