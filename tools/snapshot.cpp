@@ -52,6 +52,19 @@ int main(int argc, char **argv)
     if (argc > 4)
         if (auto *panel = findPanel(*ed))
             panel->openPage((DrohnePanel::Page)std::atoi(argv[4]), argc > 5 ? std::atoi(argv[5]) : 0);
+    if (std::getenv("TUBES"))                      /* the tubes' light, frame after frame: tubes_<n>.png, 3x */
+        if (auto *panel = findPanel(*ed)) {
+            for (int i = 0; i < std::atoi(std::getenv("TUBES")); i++) {
+                panel->animate(i == 0 ? 1 : (std::getenv("TUBESTEP") ? std::atoi(std::getenv("TUBESTEP")) : 3));
+                auto im = panel->createComponentSnapshot({690, 384, 162, 170}, true, 3.0f);
+                juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile("tubes_" + juce::String(i) + ".png");
+                f.deleteFile();
+                juce::FileOutputStream os(f);
+                juce::PNGImageFormat().writeImageToStream(im, os);
+            }
+            std::printf("wrote tubes\n");
+            return 0;
+        }
     if (std::getenv("ZOOM"))                       /* a section shown zoomed: its picture alone */
         if (auto *panel = findPanel(*ed)) {
             auto secs = panel->zoomSections();

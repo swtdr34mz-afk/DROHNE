@@ -63,7 +63,9 @@ juce_add_binary_data(DroData SOURCES
     fonts/FiraSans-Bold.ttf
     fonts/FiraSans-ExtraBold.ttf
     fonts/AnonymousPro-Bold.ttf
-    res/swtdr34mz-tag.png)
+    res/swtdr34mz-tag.png
+    res/panel.jpg
+    res/tubeglow.png)
 
 target_sources(Drohne PRIVATE
     swtd-remote/SwtdRemote.cpp

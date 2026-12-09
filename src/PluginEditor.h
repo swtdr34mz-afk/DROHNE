@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (DROHNE) */
-/* The editor: DROHNE's panel, drawn at 1800 x 1200 and scaled to the window (drag the corner). Eight voices left and
+/* The editor: DROHNE's panel, a picture of it (res/panel.jpg, 1536 x 1024) with the moving parts and the names drawn on
+ * it, scaled to the window (drag the corner). Eight voices left and
  * right, the stereo chain above them, the patch field on top (a jack clicked: patched in the matrix), the window with
  * the three tubes, the display and its two knobs and three keys in the middle.
  *
@@ -17,7 +18,7 @@
 class DrohnePanel : public juce::Component, private juce::Timer
 {
 public:
-    static constexpr int W = 1800, H = 1200;
+    static constexpr int W = 1536, H = 1024;
     explicit DrohnePanel(DrohneProcessor &);
     ~DrohnePanel() override;
     void paint(juce::Graphics &) override;
@@ -25,6 +26,7 @@ public:
     DrohneProcessor &proc;
     szoom::Sharp sharp;
     std::vector<szoom::Section> zoomSections();
+    void animate(int frames);                    /* (the snapshot tool: the tubes' clock moved on) */
 
     enum Page { P_HOME, P_VOICE, P_MATRIX, P_GLOBAL };
     Page page = P_HOME;
@@ -55,7 +57,7 @@ private:
     void timerCallback() override;
     void build();
     void paintBackground(juce::Graphics &, float sc);
-    juce::Image metal[5];                    /* (the steel panels, lit once by the lamp: MF FRANZBAER's ground metal) */
+    juce::Image pic;                         /* res/panel.jpg: the panel, painted (tools/panel/make_background.py) */
     drui::Look look;
     std::vector<std::unique_ptr<juce::Component>> parts;
     std::vector<Live *> live;

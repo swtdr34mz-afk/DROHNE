@@ -8,12 +8,16 @@ Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit L
   Röhre + SVF mit 7 Karten L/R, LINK, Routing STEREO/DUAL MONO/CHAIN, Quantisierung inkl. EDOs, KEYS VOICE/PITCH, 2 LFOs,
   Matrix 8 Slots, Gehörschutz −3 dBFS, 8 Einzelausgänge), 179 Parameter (`tools/gen_params.py`), 12 Presets
 - `tests/engine_tests.cpp`: alles grün (Presets, Blockgrößen, Sweeps, Modi/FX/Karten/Routing, Screaming-Patch, langes Release, MOD stumm, DRONE, PITCH)
-- GUI (src/PluginEditor.cpp, src/ui/Look.cpp): gebürsteter Edelstahl in Blechen mit Fugen und Gummileiste (Stil Edelstahl-Sportwagen, Wunsch),
-  schwarze Lamellen-Seitenteile, Fenster mit drei leuchtenden Glasröhren als /// (Logo-Streifen, kein Film-Y/keine Film-Schriften),
-  leuchtender Kabelkanal als Bus, Cyan als einzige Leuchtfarbe, Display-Seiten VOICE/MATRIX/GLOBAL, Klick auf Buchse patcht in die Matrix,
-  Karten-Sockel, Touch-Plates (Kanal 16), Section-Zoom (römische Ziffer, VCF, Logo, BITE), Tooltips/?-Knopf, Fenstergröße gespeichert
-- Screenshot: `cmake -B b -DDROHNE_SNAPSHOT=ON && cmake --build b --target DrohneShot && xvfb-run -a b/DrohneShot_artefacts/Release/DrohneShot out.png 1.0 1 [page] [line]`, `ZOOM=n` für eine Sektion
-- Offen: Cockpit-Details (Tom hat Cockpit-Fotos geschickt: Kabelbündel, Lampen-Tasten), Manual + Tooltips aus dem Manual, Homepage-Karte, MPC-Skin?
+- GUI = Toms gemaltes Panel-Bild (tools/panel/source.png, 1536 x 1024, 9.12.2026 "das ist cleaner"). `python3 tools/panel/make_background.py`
+  macht daraus res/panel.jpg (Fader, Kippschalter, Knopf-Zeiger, falsche/verwürfelte Schriften raus; Orange/Rot → Cyan),
+  res/tubeglow.png (Lichtmaske der drei Röhren) und src/ui/PanelGeo.h (Knopfpositionen per Hough-Kreisen gemessen).
+  Der Code zeichnet darauf: Zeiger (drawPointer), Fader (Schlitz + FRANZBÄR-Kappe), SOLARIUM-Kippschalter, LEDs, Tasten-Druck,
+  Touch-Plate-Glow, Seg/OLED, Lampentasten, alle Band-Beschriftungen neu (Patchfeld, Ziffern, FX/SEQ…), echter Maker-Tag.
+  TubeLight: eigener 30-fps-Takt, je Röhre Atmen/Flackern/Einbrüche, Plasma-Band, Brutzel-Bögen + Funken, stärker mit proc.light.
+  Neues Bild: Koordinaten in make_background.py und oben in PluginEditor.cpp neu messen (Raster-Crops), Skript laufen lassen.
+  Grenze: Bild ist 1536 px breit → bei Zoom > 100 % / HiDPI weicher als reiner Code.
+- Screenshot: `cmake -B b -DDROHNE_SNAPSHOT=ON && cmake --build b --target DrohneShot && xvfb-run -a b/DrohneShot_artefacts/Release/DrohneShot out.png 1.0 1 [page] [line]`, `ZOOM=n` für eine Sektion, `TUBES=n [TUBESTEP=k]` Röhren-Einzelbilder tubes_<i>.png
+- Offen: Toms Abnahme der Bild-GUI, Manual + Tooltips aus dem Manual, Homepage-Karte, MPC-Skin?
 - Offen in der Engine: Sequencer pro Stimme, LFO-Sync zur Host-Clock (Parameter später nur anhängen!)
 
 ## Was DROHNE ist
