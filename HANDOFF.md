@@ -1,6 +1,15 @@
 # HANDOFF – DROHNE
 
-Stand: 9.12.2026 · Repo leer bis auf diese Datei · nächster Schritt: Bau starten
+Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit Label `hold`) · nächster Schritt: GUI
+
+## Was steht (Branch grundgeruest)
+- Infrastruktur aus SOLARIUM-23A übernommen: CMake/JUCE 8, CI (privat → nur Linux), Auto-Release/Automerge, Mac-.pkg, Phone-Remote
+- `dsp/`: Engine komplett (8 Stimmen × 3 Osz., 6 Modi, Touch-Hüllkurve, DRONE, MOD-Stimme als LFO, 2 FX-Slots/Stimme,
+  Röhre + SVF mit 7 Karten L/R, LINK, Routing STEREO/DUAL MONO/CHAIN, Quantisierung inkl. EDOs, KEYS VOICE/PITCH, 2 LFOs,
+  Matrix 8 Slots, Gehörschutz −3 dBFS, 8 Einzelausgänge), 179 Parameter (`tools/gen_params.py`), 12 Presets
+- `tests/engine_tests.cpp`: alles grün (Presets, Blockgrößen, Sweeps, Modi/FX/Karten/Routing, Screaming-Patch, langes Release, MOD stumm, DRONE, PITCH)
+- Plugin baut lokal unter Linux; Editor ist vorerst der generische Host-Editor
+- Offen in der Engine: Sequencer pro Stimme, LFO-Sync zur Host-Clock (Parameter später nur anhängen!)
 
 ## Was DROHNE ist
 Drone-Synth-Plugin im Geist des Neutral Labs **Queen Elmyra** (Nutzerwunsch eines Supporters).
@@ -53,4 +62,5 @@ Repo privat → vorerst nur Linux-Builds; beim Öffentlichmachen kommen Windows/
 - Fotos und Audio-Referenzen ggf. im neuen Chat erneut anhängen
 
 ## Nächster Schritt
-DSP-Grundgerüst (8 Stimmen, Oszillatoren, Röhre, Filter, FX-Slots) + Linux-Build, dann GUI.
+GUI nach Abschnitt 2/2a des Baustandards (Vorlagen F1VE `Look.cpp`, SOLARIUM `src/ui`, Kippschalter ULIS-DMNA, SectionZoom JD-NEIN,
+WindowSize, SwtdHelp/Tooltips, tools/panel-Screenshots). Dann Sequencer, Manual, Homepage-Karte. Erst danach `hold` entfernen.
