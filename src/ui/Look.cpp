@@ -1192,6 +1192,19 @@ void drawCell(juce::Graphics &g, juce::Point<float> c, float rr, float thick, ju
 void drawLogo(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour c)
 {
     using namespace juce;
+    struct Worn {                                       /* (after the letters: pin holes and rubbed feet) */
+        Graphics &g;
+        Rectangle<float> r;
+        ~Worn()
+        {
+            Random rnd(77);
+            for (int i = 0; i < 60; i++) {
+                float x = r.getX() + rnd.nextFloat() * r.getWidth(), y = r.getY() + r.getHeight() * (0.55f + 0.3f * rnd.nextFloat());
+                g.setColour(Colour(0xff111214).withAlpha(0.5f + 0.4f * rnd.nextFloat()));
+                g.fillEllipse(x, y, 0.5f + rnd.nextFloat() * 1.2f, 0.5f + rnd.nextFloat());
+            }
+        }
+    } worn{g, r};
     const float h = r.getHeight();
     auto f = font(Face::logo, h * 0.72f).withExtraKerningFactor(0.06f);
     const float tw = textWidth(f, "DROHNE");
@@ -1332,6 +1345,122 @@ void drawMesh(juce::Graphics &g, juce::Rectangle<float> r)
     g.fillRect(r);
     g.setColour(Colour(0xff6e5520));
     g.drawRect(r, 2.0f);
+}
+
+void drawLampKey(juce::Graphics &g, juce::Rectangle<float> r, bool lit, bool down, int seed)
+{
+    using namespace juce;
+    Random rnd(seed * 733 + 3);
+    const auto c = r.getCentre();
+    const float s = jmin(r.getWidth(), r.getHeight()) * 0.52f;   /* the bezel's size (room left for the glow) */
+    Graphics::ScopedSaveState st(g);
+    g.addTransform(AffineTransform::rotation((rnd.nextFloat() - 0.5f) * 0.03f, c.x, c.y).translated((rnd.nextFloat() - 0.5f) * 0.6f, (rnd.nextFloat() - 0.5f) * 0.5f));
+    if (lit) {
+        ColourGradient gl(col::cyan.withAlpha(0.42f), c.x, c.y, col::cyan.withAlpha(0.0f), c.x + s * 0.95f, c.y, true);
+        g.setGradientFill(gl);
+        g.fillEllipse(Rectangle<float>(s * 1.9f, s * 1.9f).withCentre(c));
+    }
+    auto bez = Rectangle<float>(s, s).withCentre(c);
+    g.setColour(Colours::black.withAlpha(0.55f));
+    g.fillRoundedRectangle(bez.translated(s * 0.06f, s * 0.1f), s * 0.12f);
+    g.setGradientFill(ColourGradient(Colour(0xff3c3f43), bez.getX(), bez.getY(), Colour(0xff080809), bez.getRight(), bez.getBottom(), false));
+    g.fillRoundedRectangle(bez, s * 0.12f);
+    auto lens = bez.reduced(s * 0.13f).translated(0.0f, down ? s * 0.03f : 0.0f);
+    if (lit) {                                         /* lit from inside: the middle nearly white, deeper at the rim */
+        ColourGradient in(Colour(0xffeafcff), lens.getCentreX(), lens.getCentreY(), col::cyan.darker(0.35f), lens.getRight(), lens.getBottom(), true);
+        in.addColour(0.45, col::cyan.interpolatedWith(Colours::white, 0.35f));
+        g.setGradientFill(in);
+    } else
+        g.setGradientFill(ColourGradient(Colour(0xff3f5357), lens.getX(), lens.getY(), Colour(0xff142023), lens.getRight(), lens.getBottom(), false));
+    g.fillRoundedRectangle(lens, s * 0.07f);
+    for (float y = lens.getY() + 1.5f; y < lens.getBottom(); y += 1.6f) {   /* the frosted lens's fine ribs */
+        g.setColour(Colours::white.withAlpha(lit ? 0.06f : 0.04f));
+        g.drawLine(lens.getX() + 1.0f, y, lens.getRight() - 1.0f, y, 0.4f);
+    }
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.22f), lens.getX(), lens.getY(), Colours::white.withAlpha(0.0f), lens.getX(), lens.getCentreY(), false));
+    g.fillRoundedRectangle(lens.withHeight(lens.getHeight() * 0.45f), s * 0.07f);
+    const float used = rnd.nextFloat();                /* its own wear: a thumb's shine, grime at its foot */
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.06f + 0.06f * used), lens.getCentreX(), lens.getCentreY(), Colours::white.withAlpha(0.0f),
+                                     lens.getCentreX() + lens.getWidth() * 0.4f, lens.getCentreY(), true));
+    g.fillEllipse(lens.reduced(lens.getWidth() * 0.15f));
+    g.setColour(Colours::black.withAlpha(0.25f * used));
+    g.drawLine(bez.getX() + 2.0f, bez.getBottom() - 1.0f, bez.getRight() - 2.0f, bez.getBottom() - 1.0f, 1.2f);
+}
+
+void drawSeg7(juce::Graphics &g, juce::Rectangle<float> r, const juce::String &text)
+{
+    using namespace juce;
+    g.setColour(Colours::black.withAlpha(0.55f));
+    g.fillRoundedRectangle(r.expanded(4.0f).translated(1.0f, 2.0f), 4.0f);
+    g.setGradientFill(ColourGradient(Colour(0xff2b2e32), r.getX(), r.getY() - 4.0f, Colour(0xff0a0b0c), r.getX(), r.getBottom() + 4.0f, false));
+    g.fillRoundedRectangle(r.expanded(4.0f), 4.0f);
+    g.setColour(Colour(0xff020607));
+    g.fillRect(r);
+    /* the segments: a-g, as unit polygons in a 1 x 2 cell */
+    static const float SEG[7][4] = {{0.15f, 0.0f, 0.85f, 0.0f}, {1.0f, 0.1f, 1.0f, 0.9f}, {1.0f, 1.1f, 1.0f, 1.9f}, {0.15f, 2.0f, 0.85f, 2.0f},
+                                    {0.0f, 1.1f, 0.0f, 1.9f},   {0.0f, 0.1f, 0.0f, 0.9f}, {0.15f, 1.0f, 0.85f, 1.0f}};
+    auto mask = [](juce_wchar ch) -> int {
+        switch (ch) {
+        case '0': return 0x3f; case '1': return 0x06; case '2': return 0x5b; case '3': return 0x4f; case '4': return 0x66;
+        case '5': return 0x6d; case '6': return 0x7d; case '7': return 0x07; case '8': return 0x7f; case '9': return 0x6f;
+        case 'P': return 0x73; case 'U': return 0x3e; case 'A': return 0x77; case 'b': return 0x7c; case 'C': return 0x39;
+        case 'd': return 0x5e; case 'E': return 0x79; case 'F': return 0x71; case '-': return 0x40; default: return 0;
+        }
+    };
+    const int n = jmax(1, text.length());
+    const float cw = r.getWidth() / (float)n, dh = r.getHeight() * 0.72f, dw = dh * 0.5f, th = dh * 0.11f;
+    for (int i = 0; i < n; i++) {
+        int m = mask(text[i]);
+        float ox = r.getX() + cw * ((float)i + 0.5f) - dw * 0.5f, oy = r.getCentreY() - dh * 0.5f;
+        for (int k = 0; k < 7; k++) {
+            Path seg;
+            const float *q = SEG[k];
+            Point<float> a(ox + q[0] * dw + q[1] * dw * -0.06f, oy + q[1] * dh * 0.5f), b(ox + q[2] * dw + q[3] * dw * -0.06f, oy + q[3] * dh * 0.5f);
+            seg.startNewSubPath(a);
+            seg.lineTo(b);
+            bool on = (m >> k) & 1;
+            if (on) {
+                for (int L = 3; L >= 1; L--) {           /* the analog glow: soft layers, round ends */
+                    g.setColour(col::cyan.withAlpha(0.09f));
+                    g.strokePath(seg, PathStrokeType(th * (1.0f + 1.1f * (float)L), PathStrokeType::curved, PathStrokeType::rounded));
+                }
+                g.setColour(col::cyan.interpolatedWith(Colours::white, 0.25f));
+                g.strokePath(seg, PathStrokeType(th, PathStrokeType::curved, PathStrokeType::rounded));
+                g.setColour(Colours::white.withAlpha(0.75f));
+                g.strokePath(seg, PathStrokeType(th * 0.35f, PathStrokeType::curved, PathStrokeType::rounded));
+            } else {
+                g.setColour(col::cyan.withAlpha(0.07f));  /* the dark segments shimmer through */
+                g.strokePath(seg, PathStrokeType(th, PathStrokeType::curved, PathStrokeType::rounded));
+            }
+        }
+    }
+    drawOledGlass(g, r);
+}
+
+void drawSticker(juce::Graphics &g, juce::Rectangle<float> r, int seed)
+{
+    using namespace juce;
+    Random rnd(seed);
+    const auto c = r.getCentre();
+    Graphics::ScopedSaveState st(g);
+    g.addTransform(AffineTransform::rotation(-0.012f, c.x, c.y));
+    g.setColour(Colours::black.withAlpha(0.28f));       /* its thin shadow, more under the lifting corner */
+    g.fillRoundedRectangle(r.translated(0.6f, 1.0f), 3.0f);
+    Path lift;
+    lift.addTriangle(r.getRight() - 14.0f, r.getBottom(), r.getRight(), r.getBottom(), r.getRight(), r.getBottom() - 10.0f);
+    g.setColour(Colours::black.withAlpha(0.35f));
+    g.fillPath(lift, AffineTransform::translation(1.5f, 2.5f));
+    g.setGradientFill(ColourGradient(Colour(0xff17181a), r.getX(), r.getY(), Colour(0xff0d0e0f), r.getRight(), r.getBottom(), false));
+    g.fillRoundedRectangle(r, 3.0f);
+    g.setColour(Colours::white.withAlpha(0.22f));       /* the cut edge catches the lamp */
+    g.drawRoundedRectangle(r.reduced(0.4f), 3.0f, 0.7f);
+    g.setGradientFill(ColourGradient(Colour(0xff4a4d52), r.getRight() - 14.0f, r.getBottom(), Colour(0xff222326), r.getRight(), r.getBottom() - 10.0f, false));
+    g.fillPath(lift);                                   /* the lifted corner, its underside lighter */
+    for (int i = 0; i < 10; i++) {                      /* dust caught at its rim */
+        auto p = Point<float>(r.getX() + rnd.nextFloat() * r.getWidth(), rnd.nextBool() ? r.getY() : r.getBottom());
+        g.setColour(Colour(0xffd8d6cf).withAlpha(0.3f + 0.3f * rnd.nextFloat()));
+        g.fillEllipse(p.x, p.y - 0.5f, 0.9f, 0.9f);
+    }
 }
 
 } // namespace drui

@@ -323,6 +323,75 @@ private:
     juce::Image body;
 };
 
+class LampKey : public juce::Component, public Panel::Live
+{
+public:
+    LampKey(std::function<void()> press, std::function<bool()> lit, juce::String name) : onPress(std::move(press)), isLit(std::move(lit)), label(std::move(name)) {}
+    void paint(juce::Graphics &g) override { drawLampKey(g, getLocalBounds().toFloat(), on, down, getX() * 7 + getY() * 3); }
+    void poll() override
+    {
+        bool v = isLit && isLit();
+        if (v != on) {
+            on = v;
+            repaint();
+        }
+    }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        if (e.mods.isPopupMenu())
+            return;
+        down = true;
+        if (onPress)
+            onPress();
+        poll();
+        repaint();
+    }
+    void mouseUp(const juce::MouseEvent &) override
+    {
+        down = false;
+        repaint();
+    }
+    swtd::Found tip() { swtd::Found f; f.label = label; return f; }
+
+private:
+    std::function<void()> onPress;
+    std::function<bool()> isLit;
+    juce::String label;
+    bool on = false, down = false;
+};
+
+/* the program's number in seven segments (P01.., your own U01..); a click: the program menu */
+class Seg : public juce::Component, public Panel::Live
+{
+public:
+    explicit Seg(Panel &p) : panel(p) {}
+    void paint(juce::Graphics &g) override { drawSeg7(g, getLocalBounds().toFloat().reduced(6.0f), last); }
+    void poll() override
+    {
+        int pr = panel.proc.getCurrentProgram();
+        juce::String t = pr < numPresets() ? "P" + juce::String(pr).paddedLeft('0', 2) : "U" + juce::String(pr - numPresets() + 1).paddedLeft('0', 2);
+        if (t != last) {
+            last = t;
+            repaint();
+        }
+    }
+    void mouseDown(const juce::MouseEvent &e) override
+    {
+        if (!e.mods.isPopupMenu())
+            panel.programMenu();
+    }
+    void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
+    {
+        if (w.deltaY != 0.0f)
+            panel.stepProgram(w.deltaY > 0 ? 1 : -1);
+    }
+    swtd::Found tip() { swtd::Found f; f.label = "PROGRAM"; return f; }
+
+private:
+    Panel &panel;
+    juce::String last;
+};
+
 /* ------------------------------------------------------------------------------- LEDs --- */
 class Led : public juce::Component, public Panel::Live
 {
@@ -1005,11 +1074,12 @@ void Panel::build()
     add<TubeLight>(*this)->setBounds(WINDOW.toNearestInt());
     /* the display, its knobs and keys */
     add<Oled>(*this)->setBounds(OLED.toNearestInt());
+    add<Seg>(*this)->setBounds(836, 386, 128, 50);
     place(add<Encoder>([this](int d) { selectTurn(d); }, "SELECT"), {860.0f, 905.0f}, 44.0f, 44.0f);
     place(add<Encoder>([this](int d) { valueTurn(d); }, "VALUE"), {940.0f, 905.0f}, 44.0f, 44.0f);
-    place(add<Push>([this] { openPage(page == P_VOICE ? P_HOME : P_VOICE); }, [this] { return page == P_VOICE; }, "FX/SEQ"), {832.0f, 957.0f}, 40.0f, 40.0f);
-    place(add<Push>([this] { openPage(page != P_HOME ? P_HOME : P_MATRIX); }, [this] { return page == P_MATRIX; }, "BACK/MULT"), {900.0f, 957.0f}, 40.0f, 40.0f);
-    place(add<Push>([this] { openPage(page == P_GLOBAL ? P_HOME : P_GLOBAL); }, [this] { return page == P_GLOBAL; }, "OPT/CFG"), {968.0f, 957.0f}, 40.0f, 40.0f);
+    place(add<LampKey>([this] { openPage(page == P_VOICE ? P_HOME : P_VOICE); }, [this] { return page == P_VOICE; }, "FX/SEQ"), {832.0f, 960.0f}, 46.0f, 46.0f);
+    place(add<LampKey>([this] { openPage(page != P_HOME ? P_HOME : P_MATRIX); }, [this] { return page == P_MATRIX; }, "BACK/MULT"), {900.0f, 960.0f}, 46.0f, 46.0f);
+    place(add<LampKey>([this] { openPage(page == P_GLOBAL ? P_HOME : P_GLOBAL); }, [this] { return page == P_GLOBAL; }, "OPT/CFG"), {968.0f, 960.0f}, 46.0f, 46.0f);
 }
 
 /* ------------------------------------------------------------------------------- painting --- */
@@ -1099,9 +1169,9 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
             if (j > 0)
                 line({lx, y - KROWD + 31.0f}, {lx, y - 31.0f});
             g.setColour(col::line);
-            for (float x = lx + 34.0f; x < cx + 30.0f; x += 5.0f)
+            for (float x = lx + 34.0f; x < cx + 22.0f; x += 5.0f)
                 g.fillEllipse(x - 0.8f, y - 0.8f, 1.6f, 1.6f);
-            B(VKNOB[j], cx + 55.0f, y, 10.0f);
+            B(VKNOB[j], cx + 44.0f, y, 9.0f);
         }
         L(ROMAN[v], lx + 34.0f, 912.0f, 15.0f);
         B("SEL/DRONE", lx + (v >= 4 ? 8.0f : 0.0f), 977.0f, 7.5f);
@@ -1125,8 +1195,9 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     }
     /* the window, the name, the display's frame, its keys' names */
     drawTubeWindow(g, WINDOW.reduced(14.0f));
-    drawLogo(g, R(800.0f, 676.0f, 200.0f, 40.0f));
-    L("swtd audio", 900.0f, 722.0f, 9.0f);
+    drawSticker(g, R(814.0f, 664.0f, 172.0f, 66.0f), 5);
+    drawLogo(g, R(814.0f, 668.0f, 172.0f, 38.0f), Colour(0xffefede5));
+    drawLegend(g, "swtd audio", R(160.0f, 16.0f).withCentre({900.0f, 716.0f}), 9.0f, Justification::centred, Colour(0xffc9c7bf));
     g.setColour(Colours::black.withAlpha(0.6f));
     g.fillRect(OLED.expanded(5.0f).translated(1.0f, 1.5f));
     g.setGradientFill(ColourGradient(Colour(0xff2a2d31), OLED.getX(), OLED.getY() - 5.0f, Colour(0xff0b0c0d), OLED.getX(), OLED.getBottom() + 5.0f, false));
@@ -1135,9 +1206,9 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     line({940.0f, 852.0f}, {940.0f, 880.0f});
     B("SELECT", 860.0f, 934.0f, 8.0f);
     B("VALUE", 940.0f, 934.0f, 8.0f);
-    B("FX/SEQ", 832.0f, 988.0f, 6.5f);
-    B("BACK/MULT", 900.0f, 988.0f, 6.5f);
-    B("OPT/CFG", 968.0f, 988.0f, 6.5f);
+    B("FX/SEQ", 832.0f, 991.0f, 6.5f);
+    B("BACK/MULT", 900.0f, 991.0f, 6.5f);
+    B("OPT/CFG", 968.0f, 991.0f, 6.5f);
     drawTag(g, R(1580.0f, 1150.0f, 120.0f, 22.0f), col::legend);
     /* the studio lamp, mirrored across the steel's grain */
     float d = jmin(sc, 2.0f);
@@ -1181,9 +1252,9 @@ std::vector<szoom::Section> Panel::zoomSections()
     }
     for (int s = 0; s < 2; s++) {
         float tx = (chainX(s, 1) + chainX(s, 2)) * 0.5f;
-        v.push_back({{s ? 1040.0f : 70.0f, 210.0f, 700.0f, 140.0f}, {tx - 16.0f, 304.0f, 32.0f, 16.0f}});
+        v.push_back({{s ? 1030.0f : 58.0f, 208.0f, 712.0f, 146.0f}, {tx - 16.0f, 304.0f, 32.0f, 16.0f}});
     }
-    v.push_back({{792.0f, 365.0f, 216.0f, 640.0f}, {810.0f, 678.0f, 180.0f, 36.0f}});
+    v.push_back({{792.0f, 365.0f, 216.0f, 805.0f}, {814.0f, 666.0f, 172.0f, 40.0f}});
     v.push_back({{60.0f, 30.0f, 1680.0f, 165.0f}, {880.0f, 38.0f, 40.0f, 16.0f}});
     return v;
 }
@@ -1223,6 +1294,8 @@ DrohneEditor::DrohneEditor(DrohneProcessor &p) : AudioProcessorEditor(&p), proc(
         if (auto *k = dynamic_cast<Jack *>(&c)) return k->tip();
         if (auto *k = dynamic_cast<Card *>(&c)) return k->tip();
         if (auto *k = dynamic_cast<Plates *>(&c)) return k->tip();
+        if (auto *k = dynamic_cast<LampKey *>(&c)) return k->tip();
+        if (auto *k = dynamic_cast<Seg *>(&c)) return k->tip();
         return {};
     });
 }

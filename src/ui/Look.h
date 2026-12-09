@@ -80,4 +80,11 @@ juce::Rectangle<float> tapeBounds(const juce::String &, juce::Point<float> c, fl
 void drawLoom(juce::Graphics &, const juce::Path &p, int seed);
 void drawHose(juce::Graphics &, const juce::Path &p, float thick);
 void drawMesh(juce::Graphics &, juce::Rectangle<float> r);
+/* a square lamp key (as the dash's): a frosted lens in a black bezel, lit from inside (centre brightest, glow onto
+ * the panel, inside its own box r) */
+void drawLampKey(juce::Graphics &, juce::Rectangle<float> r, bool lit, bool down, int seed);
+/* seven-segment digits behind smoked glass: lit segments glow in layers, the dark ones shimmer through */
+void drawSeg7(juce::Graphics &, juce::Rectangle<float> r, const juce::String &text);
+/* a vinyl sticker under the logo: a hair crooked, a corner lifting, its edge catching the light, worn at the feet */
+void drawSticker(juce::Graphics &, juce::Rectangle<float> r, int seed);
 } // namespace drui
