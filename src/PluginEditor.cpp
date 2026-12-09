@@ -155,16 +155,16 @@ private:
 };
 
 /* ------------------------------------------------------------------------------ a toggle --- */
-/* A toggle as on the panel: its washer and hex nut brushed across like the panel's steel (each pixel lit by the lamp up
- * to the left; a brushed surface shows the lamp as a soft band across its grain), the threaded bushing, a brushed
- * stainless bat with its highlight along it and a polished ball on the end; its shadow on the steel. r: the part's
+/* A nickel-plated toggle, satin and no brighter than the panel: its washer and hex nut finely brushed across like the
+ * panel's steel (each pixel lit by the lamp up to the left; the lamp a soft band across the grain), the threaded
+ * bushing, the bat narrow at the root and fuller to its rounded, dimpled end; its shadow on the steel. r: the part's
  * box, sc: pixels per unit. Its own grain and a hair's tilt per seed. */
 void drawBrushedToggle(juce::Graphics &g, juce::Rectangle<float> r, bool up, float sc, juce::uint32 seed)
 {
     using namespace juce;
     const float w = r.getWidth(), h = r.getHeight();
     const Point<float> c(r.getCentreX(), r.getCentreY() + (up ? 0.12f : -0.12f) * h);
-    const float Rw = 0.34f * w, Rn = 0.25f * w, Rb = 0.11f * w, L = 0.36f * h, ball = 0.1f * w;
+    const float Rw = 0.34f * w, Rn = 0.25f * w, Rb = 0.165f * w, L = 0.37f * h;
     auto hash = [seed](int i) {
         juce::uint32 x = (juce::uint32)i * 0x9E3779B1u ^ seed * 0x85EBCA77u;
         x ^= x >> 15; x *= 0x2C1B3C6Du; x ^= x >> 12; x *= 0x297A2D39u; x ^= x >> 15;
@@ -196,11 +196,13 @@ void drawBrushedToggle(juce::Graphics &g, juce::Rectangle<float> r, bool up, flo
                 /* the hex nut: across flats 2 Rn; its top chamfered round */
                 const float ang = std::atan2(dy, dx), sector = std::round(ang / (MathConstants<float>::pi / 3.0f)) * (MathConstants<float>::pi / 3.0f);
                 const float apo = d * std::cos(ang - sector);
-                if (d < Rb) {                                    /* the bushing: threads, the bat's hole */
-                    base = 0.42f + 0.08f * std::sin(d * 9.0f);
-                    nx = dx / Rb * 0.5f; ny = dy / Rb * 0.5f;
-                    if (d < Rb * 0.42f) base = 0.12f;
-                    band = 0.3f;
+                if (d < Rb) {                                    /* the threaded bushing, the bat's hole */
+                    const float th = std::sin(d / 0.62f * juce::MathConstants<float>::twoPi);   /* the thread's rings */
+                    base = 0.72f;
+                    nx = dx / jmax(0.01f, d) * 0.55f * th; ny = dy / jmax(0.01f, d) * 0.55f * th;
+                    if (d < Rb * 0.38f) { base = 0.1f; nx = ny = 0.0f; }
+                    if (std::abs(d - Rb) < 0.35f) base *= 0.6f;
+                    band = 0.5f;
                 } else if (apo < Rn) {
                     if (d < Rn * 0.74f) { base = 0.86f; band = 1.0f; }                 /* the nut's flat top */
                     else { base = 0.8f; nx = std::cos(sector) * 0.72f; ny = std::sin(sector) * 0.72f; band = 0.6f; }   /* its chamfer, six facets */
@@ -216,68 +218,63 @@ void drawBrushedToggle(juce::Graphics &g, juce::Rectangle<float> r, bool up, flo
                 /* the lamp in the brushed steel: a soft band across the grain, left of centre, and the grain in it */
                 const float bx = (x - (c.x - 0.3f * Rw)) / (0.32f * Rw);
                 const float sheen = band * 0.32f * std::exp(-bx * bx) * (0.7f + 0.3f * grain);
-                float v = base * (0.35f + 0.75f * diff) + sheen + grain * 0.06f;
+                float v = 0.8f * (base * (0.35f + 0.75f * diff) + sheen) + grain * 0.04f;   /* nickel, satin: as dark as the panel allows */
                 v = jlimit(0.0f, 1.0f, v);
-                bd.setPixelColour(i, j, Colour::fromFloatRGBA(v * 0.97f, v * 0.99f, jmin(1.0f, v * 1.03f), 1.0f).withMultipliedAlpha(a));
+                bd.setPixelColour(i, j, Colour::fromFloatRGBA(v, v * 0.975f, v * 0.92f, 1.0f).withMultipliedAlpha(a));
             }
     }
     g.setOpacity(1.0f);   /* (drawImage takes the current colour's alpha) */
     g.drawImage(m, Rectangle<float>((float)px0 / sc, (float)py0 / sc, (float)n / sc, (float)n / sc));
-    /* the bat */
+    /* the bat: nickel, narrow at the bushing and a little fuller toward its rounded end (a dimple in it) */
     const float tilt = 0.06f * hash(7);
     const Point<float> tip = c + Point<float>(std::sin(tilt), up ? -std::cos(tilt) : std::cos(tilt)) * L;
     auto along = [&](float t) { return c + (tip - c) * t; };
     const Point<float> ax = (tip - c) / L, nrm(-ax.y, ax.x);
-    Path sh;
-    sh.startNewSubPath(c.translated(1.6f, 2.0f));
-    sh.lineTo(tip.translated(2.6f, up ? 3.4f : 2.4f));
-    g.setColour(Colour(0x55000000));
-    g.strokePath(sh, PathStrokeType(4.6f, PathStrokeType::curved, PathStrokeType::rounded));
-    g.fillEllipse(Rectangle<float>(ball * 2.2f, ball * 2.2f).withCentre(tip.translated(2.6f, up ? 3.4f : 2.4f)));
-    const float wb = 0.085f * w, wt = 0.06f * w;
-    g.setColour(Colour(0xff121315));   /* the bushing's mouth under the bat */
-    g.fillEllipse(Rectangle<float>(wb * 2.0f, wb * 2.0f).withCentre(c));
+    const float wb = 0.068f * w, wt = 0.098f * w;
+    Path sh;   /* its shadow on the steel */
+    sh.startNewSubPath(c.translated(1.5f, 1.9f));
+    sh.lineTo(tip.translated(2.4f, up ? 3.2f : 2.3f));
+    g.setColour(Colour(0x50000000));
+    g.strokePath(sh, PathStrokeType(wt * 2.2f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.setColour(Colour(0xff121212));   /* the bushing's mouth under the bat */
+    g.fillEllipse(Rectangle<float>(wb * 2.2f, wb * 2.2f).withCentre(c));
     Path bat;
+    const auto end = along(1.0f - wt / L);
     bat.startNewSubPath(c + nrm * wb);
-    bat.lineTo(along(0.92f) + nrm * wt);
-    bat.lineTo(along(0.92f) - nrm * wt);
+    bat.lineTo(end + nrm * wt);
+    for (int i = 1; i < 12; i++) {   /* the rounded end */
+        const float an = juce::MathConstants<float>::pi * (float)i / 12.0f;
+        bat.lineTo(end + nrm * (wt * std::cos(an)) + ax * (wt * std::sin(an)));
+    }
+    bat.lineTo(end - nrm * wt);
     bat.lineTo(c - nrm * wb);
     bat.closeSubPath();
-    const auto e0 = c - nrm * wb * 1.05f, e1 = c + nrm * wb * 1.05f;
-    ColourGradient cg(Colour(0xff26292c), e0.x, e0.y, Colour(0xff222426), e1.x, e1.y, false);
-    cg.addColour(0.22, Colour(0xff8e9296));
-    cg.addColour(0.36, Colour(0xffe4e6e8));
-    cg.addColour(0.48, Colour(0xffa4a8ac));
-    cg.addColour(0.78, Colour(0xff55595d));
+    const auto mid = along(0.6f), e0 = mid - nrm * wt * 1.02f, e1 = mid + nrm * wt * 1.02f;
+    const bool lampLeft = nrm.x < 0.0f;   /* which edge of the bat faces the lamp (up and to the left) */
+    ColourGradient cg(Colour(0xff252420), e0.x, e0.y, Colour(0xff1f1e1b), e1.x, e1.y, false);
+    cg.addColour(lampLeft ? 0.7 : 0.2, Colour(0xff6e6b64));
+    cg.addColour(lampLeft ? 0.6 : 0.33, Colour(0xffc2beb4));
+    cg.addColour(lampLeft ? 0.5 : 0.45, Colour(0xff8f8b83));
+    cg.addColour(lampLeft ? 0.22 : 0.78, Colour(0xff45433e));
     g.setGradientFill(cg);
     g.fillPath(bat);
-    {   /* the bat's grain, along it */
+    {   /* the plating's fine marks along it, the light pooling toward the end */
         Graphics::ScopedSaveState st(g);
         g.reduceClipRegion(bat);
-        for (int k = 0; k < 7; k++) {
-            const float o = hash(20 + k) * wb * 0.9f;
-            g.setColour((hash(40 + k) > 0.0f ? Colours::white : Colours::black).withAlpha(0.08f + 0.06f * std::abs(hash(60 + k))));
-            g.drawLine(Line<float>(c + nrm * o, along(0.95f) + nrm * o * (wt / wb)), 0.35f);
+        for (int k = 0; k < 6; k++) {
+            const float o = hash(20 + k) * wt * 0.85f;
+            g.setColour((hash(40 + k) > 0.0f ? Colours::white : Colours::black).withAlpha(0.05f + 0.05f * std::abs(hash(60 + k))));
+            g.drawLine(Line<float>(c + nrm * o * (wb / wt), along(0.98f) + nrm * o), 0.3f);
         }
+        const auto hl = end - nrm * (wt * 0.35f) * (lampLeft ? -1.0f : 1.0f);
+        ColourGradient eg(Colour(0x40ffffff), hl.x, hl.y, Colour(0x00ffffff), hl.x + wt * 1.4f, hl.y, true);
+        g.setGradientFill(eg);
+        g.fillEllipse(Rectangle<float>(wt * 2.8f, wt * 2.8f).withCentre(hl));
     }
-    /* the pivot: a polished ring round the bat's root */
-    {
-        auto pr = Rectangle<float>(wb * 2.3f, wb * 2.3f).withCentre(c);
-        ColourGradient rg(Colour(0xffd9dcdf), pr.getX(), pr.getY(), Colour(0xff3a3d40), pr.getRight(), pr.getBottom(), false);
-        g.setGradientFill(rg);
-        g.drawEllipse(pr.reduced(0.45f), 0.9f);
-    }
-    /* the ball */
-    auto br = Rectangle<float>(ball * 2.0f, ball * 2.0f).withCentre(tip);
-    ColourGradient bg(Colour(0xfff4f5f6), tip.x - ball * 0.4f, tip.y - ball * 0.45f, Colour(0xff2a2c2f), tip.x + ball * 0.9f, tip.y + ball * 0.9f, true);
-    bg.addColour(0.35, Colour(0xffa8acb0));
-    bg.addColour(0.75, Colour(0xff4d5155));
-    g.setGradientFill(bg);
-    g.fillEllipse(br);
-    g.setColour(Colour(0x70000000));
-    g.drawEllipse(br.reduced(0.2f), 0.5f);
-    g.setColour(Colours::white.withAlpha(0.85f));
-    g.fillEllipse(Rectangle<float>(ball * 0.55f, ball * 0.4f).withCentre(tip.translated(-ball * 0.38f, -ball * 0.42f)));
+    g.setColour(Colour(0x55000000));
+    g.strokePath(bat, PathStrokeType(0.45f));
+    g.setColour(Colour(0x90141310));   /* the dimple in the end */
+    g.fillEllipse(Rectangle<float>(wt * 0.7f, wt * 0.5f).withCentre(along(1.0f - wt * 0.55f / L)));
 }
 
 class Toggle : public juce::Component, public Panel::Live

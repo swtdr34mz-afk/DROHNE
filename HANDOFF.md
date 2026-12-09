@@ -13,7 +13,7 @@ Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit L
   res/tubeglow.png (Lichtmaske der drei Röhren) und src/ui/PanelGeo.h (Knopfpositionen per Hough-Kreisen gemessen).
   Der Code zeichnet darauf: Zeiger (drawPointer), Fader (Schlitz + FRANZBÄR-Kappe), SOLARIUM-Kippschalter, LEDs, Tasten-Druck,
   Touch-Plate-Glow, Seg/OLED, Lampentasten, alle Band-Beschriftungen neu (Patchfeld, Ziffern, FX/SEQ…), echter Maker-Tag.
-  Kippschalter: eigener Renderer drawBrushedToggle (Scheibe + Sechskantmutter gebürstet wie das Panel, Edelstahlhebel, polierte Kugel; Wunsch 9.12.). Lampe hinterm Messinggitter bleibt orange (Wunsch, Ausnahme von Cyan),
+  Kippschalter: eigener Renderer drawBrushedToggle, vernickelt und satiniert, nicht heller als das Panel (Scheibe + Sechskantmutter fein gebürstet, Gewindebuchse, Hebel nach Toms Referenzfoto: schlank, zum abgerundeten Ende voller, Mulde; 10.12.). Lampe hinterm Messinggitter bleibt orange (Wunsch, Ausnahme von Cyan),
   MeshGlow pulsiert langsam (res/meshglow.png). TubeLight: eigener 30-fps-Takt, je Röhre Atmen/Flackern/Einbrüche, Plasma-Band, Brutzel-Bögen + Funken, stärker mit proc.light.
   Neues Bild: Koordinaten in make_background.py und oben in PluginEditor.cpp neu messen (Raster-Crops), Skript laufen lassen.
   Grenze: Bild ist 1536 px breit → bei Zoom > 100 % / HiDPI weicher als reiner Code.
