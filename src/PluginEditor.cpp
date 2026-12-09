@@ -155,34 +155,146 @@ private:
 };
 
 /* ------------------------------------------------------------------------------ a toggle --- */
+/* A toggle as on the panel: its washer and hex nut brushed across like the panel's steel (each pixel lit by the lamp up
+ * to the left; a brushed surface shows the lamp as a soft band across its grain), the threaded bushing, a brushed
+ * stainless bat with its highlight along it and a polished ball on the end; its shadow on the steel. r: the part's
+ * box, sc: pixels per unit. Its own grain and a hair's tilt per seed. */
+void drawBrushedToggle(juce::Graphics &g, juce::Rectangle<float> r, bool up, float sc, juce::uint32 seed)
+{
+    using namespace juce;
+    const float w = r.getWidth(), h = r.getHeight();
+    const Point<float> c(r.getCentreX(), r.getCentreY() + (up ? 0.12f : -0.12f) * h);
+    const float Rw = 0.34f * w, Rn = 0.25f * w, Rb = 0.11f * w, L = 0.36f * h, ball = 0.1f * w;
+    auto hash = [seed](int i) {
+        juce::uint32 x = (juce::uint32)i * 0x9E3779B1u ^ seed * 0x85EBCA77u;
+        x ^= x >> 15; x *= 0x2C1B3C6Du; x ^= x >> 12; x *= 0x297A2D39u; x ^= x >> 15;
+        return (float)(x & 0xffff) / 32767.5f - 1.0f;
+    };
+    auto vn = [&](float t) { const int i = (int)std::floor(t); const float f = t - (float)i, s2 = f * f * (3.0f - 2.0f * f); return hash(i) + (hash(i + 1) - hash(i)) * s2; };
+    /* the shadow of the mount */
+    g.setColour(Colour(0x48000000));
+    g.fillEllipse(Rectangle<float>(Rw * 2.0f + 2.5f, Rw * 2.0f + 2.5f).withCentre(c.translated(1.4f, 1.9f)));
+    g.setColour(Colour(0x30000000));
+    g.fillEllipse(Rectangle<float>(Rw * 2.0f + 0.8f, Rw * 2.0f + 0.8f).withCentre(c.translated(0.8f, 1.1f)));
+    /* the mount, pixel by pixel */
+    const int px0 = (int)std::floor((c.x - Rw - 1.0f) * sc), py0 = (int)std::floor((c.y - Rw - 1.0f) * sc);
+    const int n = (int)std::ceil((Rw * 2.0f + 2.0f) * sc) + 1;
+    Image m(Image::ARGB, n, n, true);
+    {
+        Image::BitmapData bd(m, Image::BitmapData::writeOnly);
+        const float lx = -0.52f, ly = -0.6f, lz = 0.61f;
+        for (int j = 0; j < n; j++)
+            for (int i = 0; i < n; i++) {
+                const float x = ((float)(px0 + i) + 0.5f) / sc, y = ((float)(py0 + j) + 0.5f) / sc;
+                const float dx = x - c.x, dy = y - c.y, d = std::sqrt(dx * dx + dy * dy);
+                const float a = jlimit(0.0f, 1.0f, (Rw - d) * sc + 0.5f);
+                if (a <= 0.0f)
+                    continue;
+                /* the grain: fine lines across, long and uneven */
+                const float grain = 0.55f * vn(y * 9.0f + 0.6f * vn(x * 0.35f)) + 0.3f * vn(y * 23.0f + 3.0f * vn(x * 0.9f + 7.0f)) + 0.15f * vn(x * 2.5f + y * 31.0f);
+                float nx = 0.0f, ny = 0.0f, base, band;
+                /* the hex nut: across flats 2 Rn; its top chamfered round */
+                const float ang = std::atan2(dy, dx), sector = std::round(ang / (MathConstants<float>::pi / 3.0f)) * (MathConstants<float>::pi / 3.0f);
+                const float apo = d * std::cos(ang - sector);
+                if (d < Rb) {                                    /* the bushing: threads, the bat's hole */
+                    base = 0.42f + 0.08f * std::sin(d * 9.0f);
+                    nx = dx / Rb * 0.5f; ny = dy / Rb * 0.5f;
+                    if (d < Rb * 0.42f) base = 0.12f;
+                    band = 0.3f;
+                } else if (apo < Rn) {
+                    if (d < Rn * 0.74f) { base = 0.86f; band = 1.0f; }                 /* the nut's flat top */
+                    else { base = 0.8f; nx = std::cos(sector) * 0.72f; ny = std::sin(sector) * 0.72f; band = 0.6f; }   /* its chamfer, six facets */
+                    if ((Rn - apo) < 0.45f) base *= 0.55f;                                /* the hex's edge */
+                    if (std::abs(d - Rn * 0.74f) < 0.3f) base *= 0.8f;                   /* the top's edge */
+                } else {
+                    base = 0.7f; band = 0.9f;                                             /* the washer */
+                    if (Rw - d < 1.1f) { nx = dx / d * 0.55f; ny = dy / d * 0.55f; }   /* its rounded rim */
+                    if (apo - Rn < 0.8f) base *= 0.5f + 0.5f * (apo - Rn) / 0.8f;         /* the nut's shadow on it */
+                }
+                const float nz = std::sqrt(jmax(0.05f, 1.0f - nx * nx - ny * ny));
+                const float diff = jmax(0.0f, nx * lx + ny * ly + nz * lz);
+                /* the lamp in the brushed steel: a soft band across the grain, left of centre, and the grain in it */
+                const float bx = (x - (c.x - 0.3f * Rw)) / (0.32f * Rw);
+                const float sheen = band * 0.32f * std::exp(-bx * bx) * (0.7f + 0.3f * grain);
+                float v = base * (0.35f + 0.75f * diff) + sheen + grain * 0.06f;
+                v = jlimit(0.0f, 1.0f, v);
+                bd.setPixelColour(i, j, Colour::fromFloatRGBA(v * 0.97f, v * 0.99f, jmin(1.0f, v * 1.03f), 1.0f).withMultipliedAlpha(a));
+            }
+    }
+    g.setOpacity(1.0f);   /* (drawImage takes the current colour's alpha) */
+    g.drawImage(m, Rectangle<float>((float)px0 / sc, (float)py0 / sc, (float)n / sc, (float)n / sc));
+    /* the bat */
+    const float tilt = 0.06f * hash(7);
+    const Point<float> tip = c + Point<float>(std::sin(tilt), up ? -std::cos(tilt) : std::cos(tilt)) * L;
+    auto along = [&](float t) { return c + (tip - c) * t; };
+    const Point<float> ax = (tip - c) / L, nrm(-ax.y, ax.x);
+    Path sh;
+    sh.startNewSubPath(c.translated(1.6f, 2.0f));
+    sh.lineTo(tip.translated(2.6f, up ? 3.4f : 2.4f));
+    g.setColour(Colour(0x55000000));
+    g.strokePath(sh, PathStrokeType(4.6f, PathStrokeType::curved, PathStrokeType::rounded));
+    g.fillEllipse(Rectangle<float>(ball * 2.2f, ball * 2.2f).withCentre(tip.translated(2.6f, up ? 3.4f : 2.4f)));
+    const float wb = 0.085f * w, wt = 0.06f * w;
+    g.setColour(Colour(0xff121315));   /* the bushing's mouth under the bat */
+    g.fillEllipse(Rectangle<float>(wb * 2.0f, wb * 2.0f).withCentre(c));
+    Path bat;
+    bat.startNewSubPath(c + nrm * wb);
+    bat.lineTo(along(0.92f) + nrm * wt);
+    bat.lineTo(along(0.92f) - nrm * wt);
+    bat.lineTo(c - nrm * wb);
+    bat.closeSubPath();
+    const auto e0 = c - nrm * wb * 1.05f, e1 = c + nrm * wb * 1.05f;
+    ColourGradient cg(Colour(0xff26292c), e0.x, e0.y, Colour(0xff222426), e1.x, e1.y, false);
+    cg.addColour(0.22, Colour(0xff8e9296));
+    cg.addColour(0.36, Colour(0xffe4e6e8));
+    cg.addColour(0.48, Colour(0xffa4a8ac));
+    cg.addColour(0.78, Colour(0xff55595d));
+    g.setGradientFill(cg);
+    g.fillPath(bat);
+    {   /* the bat's grain, along it */
+        Graphics::ScopedSaveState st(g);
+        g.reduceClipRegion(bat);
+        for (int k = 0; k < 7; k++) {
+            const float o = hash(20 + k) * wb * 0.9f;
+            g.setColour((hash(40 + k) > 0.0f ? Colours::white : Colours::black).withAlpha(0.08f + 0.06f * std::abs(hash(60 + k))));
+            g.drawLine(Line<float>(c + nrm * o, along(0.95f) + nrm * o * (wt / wb)), 0.35f);
+        }
+    }
+    /* the pivot: a polished ring round the bat's root */
+    {
+        auto pr = Rectangle<float>(wb * 2.3f, wb * 2.3f).withCentre(c);
+        ColourGradient rg(Colour(0xffd9dcdf), pr.getX(), pr.getY(), Colour(0xff3a3d40), pr.getRight(), pr.getBottom(), false);
+        g.setGradientFill(rg);
+        g.drawEllipse(pr.reduced(0.45f), 0.9f);
+    }
+    /* the ball */
+    auto br = Rectangle<float>(ball * 2.0f, ball * 2.0f).withCentre(tip);
+    ColourGradient bg(Colour(0xfff4f5f6), tip.x - ball * 0.4f, tip.y - ball * 0.45f, Colour(0xff2a2c2f), tip.x + ball * 0.9f, tip.y + ball * 0.9f, true);
+    bg.addColour(0.35, Colour(0xffa8acb0));
+    bg.addColour(0.75, Colour(0xff4d5155));
+    g.setGradientFill(bg);
+    g.fillEllipse(br);
+    g.setColour(Colour(0x70000000));
+    g.drawEllipse(br.reduced(0.2f), 0.5f);
+    g.setColour(Colours::white.withAlpha(0.85f));
+    g.fillEllipse(Rectangle<float>(ball * 0.55f, ball * 0.4f).withCentre(tip.translated(-ball * 0.38f, -ball * 0.42f)));
+}
+
 class Toggle : public juce::Component, public Panel::Live
 {
 public:
     Toggle(Panel &p, int prm) : panel(p), index(prm), prmp(p.param(prm)) {}
-    /* (SOLARIUM's toggle, taken down to the panel's darker steel: made once per state and pixel density) */
+    /* (made once per state and pixel density) */
     void paint(juce::Graphics &g) override
     {
         const float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
         auto &img = pic[on ? 1 : 0];
         if (img.isNull() || sc != picScale[on ? 1 : 0]) {
             picScale[on ? 1 : 0] = sc;
-            const int w = juce::jmax(1, (int)std::ceil((float)getWidth() * sc)), h = juce::jmax(1, (int)std::ceil((float)getHeight() * sc));
-            img = juce::Image(juce::Image::ARGB, w, h, true);
-            {
-                juce::Graphics tg(img);
-                tg.addTransform(juce::AffineTransform::scale(sc));
-                drawToggle(tg, getLocalBounds().toFloat(), on);
-            }
-            juce::Image::BitmapData bd(img, juce::Image::BitmapData::readWrite);
-            for (int y = 0; y < h; y++)
-                for (int x = 0; x < w; x++) {
-                    auto c = bd.getPixelColour(x, y);
-                    if (c.getAlpha() == 0)
-                        continue;
-                    auto dk = [](float v) { return 0.6f * std::pow(v, 1.18f); };   /* darker, the highlights kept a little */
-                    bd.setPixelColour(x, y, juce::Colour::fromFloatRGBA(dk(c.getFloatRed()) * 0.98f, dk(c.getFloatGreen()) * 0.99f, dk(c.getFloatBlue()),
-                                                                        c.getFloatAlpha()));
-                }
+            img = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil((float)getWidth() * sc)), juce::jmax(1, (int)std::ceil((float)getHeight() * sc)), true);
+            juce::Graphics tg(img);
+            tg.addTransform(juce::AffineTransform::scale(sc));
+            drawBrushedToggle(tg, getLocalBounds().toFloat(), on, sc, (juce::uint32)(getX() * 31 + getY() * 7));
         }
         g.drawImage(img, getLocalBounds().toFloat());
     }
