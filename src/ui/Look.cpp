@@ -1203,4 +1203,135 @@ void drawLogo(juce::Graphics &g, juce::Rectangle<float> r, juce::Colour c)
     drawCell(g, {x0 + tw + h * 0.25f + cellR, r.getCentreY()}, cellR, jmax(1.2f, h * 0.06f), c);
 }
 
+juce::Rectangle<float> tapeBounds(const juce::String &t, juce::Point<float> c, float size)
+{
+    const float h = legendSize(size);
+    float w = textWidth(font(Face::mono, h).withExtraKerningFactor(0.12f), t);
+    return juce::Rectangle<float>(w + h * 1.1f, h * 1.55f).withCentre(c);
+}
+
+void drawTape(juce::Graphics &g, const juce::String &t, juce::Point<float> c, float size, bool red, int seed)
+{
+    using namespace juce;
+    Random rnd(seed * 389 + 11);
+    auto b = tapeBounds(t, c, size);
+    Graphics::ScopedSaveState st(g);
+    g.addTransform(AffineTransform::rotation((rnd.nextFloat() - 0.5f) * 0.03f, c.x, c.y).translated((rnd.nextFloat() - 0.5f) * 0.8f, 0.0f));
+    g.setColour(Colours::black.withAlpha(0.35f));
+    g.fillRect(b.translated(0.6f, 1.0f));
+    const Colour tape = red ? Colour(0xffa3161c) : Colour(0xff121314);
+    g.setGradientFill(ColourGradient(tape.brighter(0.25f), b.getX(), b.getY(), tape.darker(0.25f), b.getX(), b.getBottom(), false));
+    g.fillRect(b);
+    g.setColour(Colours::white.withAlpha(0.10f));      /* the plastic's sheen, a fine ridge along each edge */
+    g.drawLine(b.getX(), b.getY() + 1.0f, b.getRight(), b.getY() + 1.0f, 0.6f);
+    g.drawLine(b.getX(), b.getBottom() - 1.0f, b.getRight(), b.getBottom() - 1.0f, 0.6f);
+    const float h = legendSize(size);
+    auto f = font(Face::mono, h).withExtraKerningFactor(0.12f);
+    g.setFont(f);
+    g.setColour(Colours::black.withAlpha(0.45f));      /* the raised letters: a shadow, then the stretched white */
+    g.drawText(t, b.translated(0.4f, 0.6f), Justification::centred, false);
+    g.setColour(Colour(0xfff1f0ea).withAlpha(0.92f));
+    g.drawText(t, b, Justification::centred, false);
+}
+
+void drawLoom(juce::Graphics &g, const juce::Path &p, int seed)
+{
+    using namespace juce;
+    static const uint32 COL[] = {0xffd8262a, 0xfff2c21b, 0xff2f8f3a, 0xff2357c6, 0xfff07a16, 0xffe8e8e2, 0xff141414, 0xff8a3cc1};
+    Random rnd(seed);
+    g.setColour(Colours::black.withAlpha(0.35f));
+    g.strokePath(p, PathStrokeType(12.0f, PathStrokeType::curved, PathStrokeType::rounded), AffineTransform::translation(2.5f, 4.0f));
+    for (int i = 0; i < 8; i++) {                      /* eight wires, side by side, wandering a little */
+        Path w;
+        PathFlatteningIterator it(p, {}, 1.0f);
+        float off = ((float)i - 3.5f) * 1.35f, ph = rnd.nextFloat() * 6.28f, along = 0.0f;
+        bool first = true;
+        while (it.next()) {
+            Line<float> seg(it.x1, it.y1, it.x2, it.y2);
+            float len = seg.getLength();
+            if (len < 0.01f)
+                continue;
+            auto n = Point<float>(-(seg.getEndY() - seg.getStartY()), seg.getEndX() - seg.getStartX()) / len;
+            for (float t = 0.0f; t <= len; t += 3.0f) {
+                auto q = seg.getPointAlongLine(t) + n * (off + 0.7f * std::sin((along + t) * 0.06f + ph));
+                first ? w.startNewSubPath(q) : w.lineTo(q);
+                first = false;
+            }
+            along += len;
+        }
+        Colour c(COL[i]);
+        g.setColour(c.darker(0.5f));
+        g.strokePath(w, PathStrokeType(1.9f, PathStrokeType::curved, PathStrokeType::rounded));
+        g.setColour(c);
+        g.strokePath(w, PathStrokeType(1.3f, PathStrokeType::curved, PathStrokeType::rounded));
+        g.setColour(Colours::white.withAlpha(0.25f));
+        g.strokePath(w, PathStrokeType(0.4f), AffineTransform::translation(-0.3f, -0.4f));
+    }
+    PathFlatteningIterator it(p, {}, 1.0f);             /* black cable ties every so often */
+    float acc = 30.0f;
+    while (it.next()) {
+        Line<float> seg(it.x1, it.y1, it.x2, it.y2);
+        float len = seg.getLength();
+        for (float t = 60.0f - acc; t < len; t += 60.0f + rnd.nextFloat() * 30.0f) {
+            auto q = seg.getPointAlongLine(t);
+            auto n = Point<float>(-(seg.getEndY() - seg.getStartY()), seg.getEndX() - seg.getStartX()) / jmax(0.01f, len);
+            g.setColour(Colour(0xff0e0e0e));
+            g.drawLine(Line<float>(q - n * 7.0f, q + n * 7.0f), 2.6f);
+            g.setColour(Colours::white.withAlpha(0.18f));
+            g.drawLine(Line<float>(q - n * 6.0f, q + n * 6.0f).withShortenedEnd(1.0f), 0.6f);
+        }
+        acc = std::fmod(acc + len, 60.0f);
+    }
+}
+
+void drawHose(juce::Graphics &g, const juce::Path &p, float thick)
+{
+    using namespace juce;
+    g.setColour(Colours::black.withAlpha(0.4f));
+    g.strokePath(p, PathStrokeType(thick, PathStrokeType::curved, PathStrokeType::rounded), AffineTransform::translation(thick * 0.25f, thick * 0.4f));
+    g.setColour(Colour(0xff6b6f74));
+    g.strokePath(p, PathStrokeType(thick, PathStrokeType::curved, PathStrokeType::rounded));
+    PathFlatteningIterator it(p, {}, 0.5f);             /* the windings: bright ridges, dark gaps */
+    float acc = 0.0f;
+    while (it.next()) {
+        Line<float> seg(it.x1, it.y1, it.x2, it.y2);
+        float len = seg.getLength();
+        if (len < 0.01f)
+            continue;
+        auto n = Point<float>(-(seg.getEndY() - seg.getStartY()), seg.getEndX() - seg.getStartX()) / len;
+        auto d = (seg.getEnd() - seg.getStart()) / len;
+        for (float t = 2.5f - acc; t < len; t += 2.5f) {
+            auto q = seg.getPointAlongLine(t);
+            g.setColour(Colour(0xffe3e6ea));
+            g.drawLine(Line<float>(q - n * thick * 0.45f - d * 0.6f, q + n * thick * 0.45f + d * 0.6f), 1.0f);
+            g.setColour(Colour(0xff1f2124));
+            g.drawLine(Line<float>(q - n * thick * 0.45f + d * 0.9f, q + n * thick * 0.45f + d * 2.1f), 0.8f);
+        }
+        acc = std::fmod(acc + len, 2.5f);
+    }
+    g.setColour(Colours::white.withAlpha(0.25f));
+    g.strokePath(p, PathStrokeType(thick * 0.15f, PathStrokeType::curved, PathStrokeType::rounded), AffineTransform::translation(0.0f, -thick * 0.25f));
+}
+
+void drawMesh(juce::Graphics &g, juce::Rectangle<float> r)
+{
+    using namespace juce;
+    g.setColour(Colours::black.withAlpha(0.5f));
+    g.fillRect(r.translated(1.5f, 2.5f));
+    g.setColour(Colour(0xff15120a));
+    g.fillRect(r);
+    Graphics::ScopedSaveState s(g);
+    g.reduceClipRegion(r.toNearestInt());
+    for (float d = -r.getHeight(); d < r.getWidth(); d += 4.0f) {   /* brass wires, crossed */
+        g.setColour(Colour(0xffb08d3c).withAlpha(0.9f));
+        g.drawLine(r.getX() + d, r.getY(), r.getX() + d + r.getHeight(), r.getBottom(), 1.1f);
+        g.setColour(Colour(0xff8a6a26).withAlpha(0.9f));
+        g.drawLine(r.getX() + d + r.getHeight(), r.getY(), r.getX() + d, r.getBottom(), 1.1f);
+    }
+    g.setGradientFill(ColourGradient(Colours::white.withAlpha(0.18f), r.getX(), r.getY(), Colours::black.withAlpha(0.25f), r.getRight(), r.getBottom(), false));
+    g.fillRect(r);
+    g.setColour(Colour(0xff6e5520));
+    g.drawRect(r, 2.0f);
+}
+
 } // namespace drui

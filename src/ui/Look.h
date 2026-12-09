@@ -73,4 +73,11 @@ void drawTag(juce::Graphics &, juce::Rectangle<float> r, juce::Colour c = col::l
 void drawLogo(juce::Graphics &, juce::Rectangle<float> r, juce::Colour c = col::legend);   /* DROHNE and the comb cell */
 void drawCell(juce::Graphics &, juce::Point<float> c, float r, float thick, juce::Colour c2);   /* the comb cell alone */
 juce::Image makeSheen(int w, int h, float density);
+/* the workshop's add-ons: embossed label tape (black or red, raised white letters, a hair crooked), a loom of
+ * coloured wires with cable ties, a braided steel hose, a brass mesh */
+void drawTape(juce::Graphics &, const juce::String &, juce::Point<float> c, float size, bool red, int seed);
+juce::Rectangle<float> tapeBounds(const juce::String &, juce::Point<float> c, float size);
+void drawLoom(juce::Graphics &, const juce::Path &p, int seed);
+void drawHose(juce::Graphics &, const juce::Path &p, float thick);
+void drawMesh(juce::Graphics &, juce::Rectangle<float> r);
 } // namespace drui

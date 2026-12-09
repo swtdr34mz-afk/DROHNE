@@ -995,7 +995,7 @@ void Panel::build()
             touch(V1_DRONE + v * VSTRIDE);
         }, [this, v] { return proc.apvts.getRawParameterValue(PARAMS[V1_DRONE + v * VSTRIDE].id)->load() >= 0.5f; }, "SEL/DRONE",
                                 param(V1_DRONE + b));
-        place(drone, {lx, 946.0f}, 46.0f, 46.0f);
+        place(drone, {lx + (v >= 4 ? 8.0f : 0.0f), 946.0f}, 46.0f, 46.0f);
         place(add<Knob>(*this, V1_ENV + b), {cx + 40.0f, 946.0f}, 30.0f, 30.0f);
         place(add<Plates>(*this, v), {cx - 5.0f, PLATE_Y}, 100.0f, 56.0f);
     }
@@ -1039,7 +1039,9 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         drawScrew(g, p, 5.0f);
 
     auto L = [&](const String &t, float x, float y, float size = LS) { drawLegend(g, t, R(160.0f, 16.0f).withCentre({x, y}), size); };
-    auto B = [&](const String &t, float x, float y, float size = LS) { drawLegendBox(g, t, {x, y}, size); };
+    int tapes = 0;
+    auto T = [&](const String &t, float x, float y, float size, bool red) { drawTape(g, t, {x, y}, size, red, ++tapes); };
+    auto B = [&](const String &t, float x, float y, float size = LS) { T(t, x, y, size, false); };
     auto line = [&](Point<float> a, Point<float> b, float w = 1.1f) {
         g.setColour(col::line.withAlpha(0.85f));
         g.drawLine(Line<float>(a, b), w);
@@ -1049,8 +1051,8 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     for (int side = 0; side < 2; side++) {
         const float xs = side ? 1080.0f : 90.0f;
         for (int i = 0; i < 16; i++) {
-            B(ROW0[i % 4], xs + (float)i * 42.0f, 89.0f, 8.5f);
-            B(ROW1[i % 4], xs + (float)i * 42.0f, 147.0f, 8.5f);
+            B(ROW0[i % 4], xs + (float)i * 42.0f, 89.0f, 7.5f);
+            B(ROW1[i % 4], xs + (float)i * 42.0f, 147.0f, 7.5f);
         }
         for (int v = 0; v < 4; v++) {
             const float a = xs + (float)v * 168.0f - 12.0f;
@@ -1067,9 +1069,9 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         }
         for (int i = 0; i < 8; i++)
             L(N1[i], 900.0f + ((float)i - 3.5f) * 36.0f, 131.0f, 8.0f);
-        L("BITE", 900.0f, 46.0f, 9.0f);
-        L("VCF", 900.0f, 96.0f, 9.0f);
-        L("FX", 900.0f, 148.0f, 9.0f);
+        T("BITE", 900.0f, 42.0f, 8.5f, true);
+        T("VCF", 900.0f, 94.0f, 8.5f, true);
+        T("FX", 900.0f, 146.0f, 8.5f, true);
         B("CARD", 778.0f, 86.0f, 8.0f);
     }
     /* the chain's print */
@@ -1077,13 +1079,13 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
         for (int i = 0; i < 6; i++) {
             const float x = chainX(side, i);
             line({x, 247.0f}, {x, 262.0f});
-            L(CHAIN[i], x, 338.0f);
+            T(CHAIN[i], x, 338.0f, 9.5f, true);
         }
         L("VCF", (chainX(side, 1) + chainX(side, 2)) * 0.5f, 312.0f, 10.0f);
         L("FX", (chainX(side, 3) + chainX(side, 4)) * 0.5f, 312.0f, 10.0f);
-        L(side ? "RIGHT" : "LEFT", side ? chainX(1, 5) + 8.0f : chainX(0, 0) - 8.0f, 222.0f, 9.0f);
+        T(side ? "RIGHT" : "LEFT", side ? 1718.0f : 80.0f, 224.0f, 7.5f, false);
     }
-    L("VOLUME", 900.0f, 291.0f);
+    T("VOLUME", 900.0f, 293.0f, 9.0f, true);
     L("LINK", chainX(1, 0) - 32.0f, 266.0f, 8.0f);
     /* the voices' print */
     for (int v = 0; v < NV; v++) {
@@ -1102,8 +1104,24 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
             B(VKNOB[j], cx + 55.0f, y, 10.0f);
         }
         L(ROMAN[v], lx + 34.0f, 912.0f, 15.0f);
-        B("SEL/DRONE", lx, 977.0f, 8.5f);
+        B("SEL/DRONE", lx + (v >= 4 ? 8.0f : 0.0f), 977.0f, 7.5f);
         L("ENV", cx + 40.0f, 977.0f, 10.0f);
+    }
+    /* the workshop's add-ons: a loom of wires along the seam, steel hoses along the foot into a brass mesh */
+    {
+        Path loom;
+        loom.startNewSubPath(x0 - 4.0f, 198.0f);
+        loom.cubicTo(400.0f, 206.0f, 700.0f, 194.0f, 860.0f, 201.0f);
+        loom.cubicTo(1100.0f, 208.0f, 1500.0f, 195.0f, x1 + 4.0f, 200.0f);
+        drawLoom(g, loom, 7);
+        drawMesh(g, R(812.0f, 1012.0f, 176.0f, 150.0f));
+        Path h1, h2;
+        h1.startNewSubPath(x0 - 4.0f, 1112.0f);
+        h1.cubicTo(300.0f, 1118.0f, 600.0f, 1104.0f, 812.0f, 1110.0f);
+        h2.startNewSubPath(x1 + 4.0f, 1112.0f);
+        h2.cubicTo(1500.0f, 1118.0f, 1200.0f, 1104.0f, 988.0f, 1110.0f);
+        drawHose(g, h1, 12.0f);
+        drawHose(g, h2, 12.0f);
     }
     /* the window, the name, the display's frame, its keys' names */
     drawTubeWindow(g, WINDOW.reduced(14.0f));
@@ -1115,11 +1133,11 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     g.fillRect(OLED.expanded(5.0f));
     line({860.0f, 852.0f}, {860.0f, 880.0f});
     line({940.0f, 852.0f}, {940.0f, 880.0f});
-    L("SELECT", 860.0f, 934.0f, 8.5f);
-    L("VALUE", 940.0f, 934.0f, 8.5f);
-    B("FX/SEQ", 832.0f, 986.0f, 8.0f);
-    B("BACK/MULT", 900.0f, 986.0f, 8.0f);
-    B("OPT/CFG", 968.0f, 986.0f, 8.0f);
+    B("SELECT", 860.0f, 934.0f, 8.0f);
+    B("VALUE", 940.0f, 934.0f, 8.0f);
+    B("FX/SEQ", 832.0f, 988.0f, 6.5f);
+    B("BACK/MULT", 900.0f, 988.0f, 6.5f);
+    B("OPT/CFG", 968.0f, 988.0f, 6.5f);
     drawTag(g, R(1580.0f, 1150.0f, 120.0f, 22.0f), col::legend);
     /* the studio lamp, mirrored across the steel's grain */
     float d = jmin(sc, 2.0f);
