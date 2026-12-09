@@ -7,6 +7,8 @@ Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit L
 - `dsp/`: Engine komplett (8 Stimmen × 3 Osz., 6 Modi, Touch-Hüllkurve, DRONE, MOD-Stimme als LFO, 2 FX-Slots/Stimme,
   Röhre + SVF mit 7 Karten L/R, LINK, Routing STEREO/DUAL MONO/CHAIN, Quantisierung inkl. EDOs, KEYS VOICE/PITCH, 2 LFOs,
   Matrix 8 Slots, Gehörschutz −3 dBFS, 8 Einzelausgänge), 179 Parameter (`tools/gen_params.py`), 12 Presets
+- **Referenzklang (Tom, 10.12.2026: „genau diesen Sound“): Stand von Commit 4541719** – Demo = `tools/demo/drone_demo.cpp`, Programme 1,2,3,5,7,9,11 je 16 s überblendet.
+  Künftige Klangänderungen daran messen (Bänder/Korrelation/Bewegung nicht verschlechtern), nichts davon zurückbauen.
 - Klang auf Drones getrimmt (10.12.2026, Recherche: Schwebung durch leichte Verstimmung, langsame Bewegung, lange Hüllkurven,
   Wärme = Bässe/Mitten präsent + Höhen sanft, Analog-Drift, Stereo-Breite): Drift + Toleranz je Oszillator, Mindest-Schwebung ~3 Cent,
   Timbre-Atmen, Stereo-Anteil je Stimme (x.side, L+/R−), SUPER = 7 Saws, Warm-Tiefpass 8,5 kHz je Stimme, nach dem Filter
