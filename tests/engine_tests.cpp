@@ -297,6 +297,39 @@ int main(int argc, char **argv)
                       map::attack(v[V1_ENV + i * VSTRIDE]), map::release(v[V1_ENV + i * VSTRIDE]));
     }
 
+    /* no clicks: a held drone has no short bursts of highs (the guard's gain glides; a step in it was a click) */
+    for (int pr : {1, 7, 11}) {
+        Engine e;
+        e.prepare(48000);
+        load(e, pr);
+        for (int v = 0; v < NV; v++)
+            e.noteOn(v, 0.8f, true);
+        const int N = 48000 * 8;
+        std::vector<float> L(N), R(N);
+        for (int k = 0; k < N; k += 256)
+            e.render(&L[k], &R[k], 256);
+        std::vector<double> fr;   /* 1 ms frames of the third difference (the highs) */
+        double acc = 0;
+        for (int i = 3; i < N; i++) {
+            double h = L[i] - 3.0 * L[i - 1] + 3.0 * L[i - 2] - L[i - 3];
+            acc += h * h;
+            if (i % 48 == 0)
+                fr.push_back(std::sqrt(acc / 48.0) + 1e-9), acc = 0;
+        }
+        int clicks = 0;
+        for (size_t i = 1500; i + 50 < fr.size(); i++) {   /* (after the swell's first echoes: the onset itself is no click) */
+            double m = 0;
+            for (size_t j = i - 50; j < i + 50; j++)
+                m += fr[j];
+            m /= 100.0;
+            if (fr[i] > 6.0 * m && fr[i] > 1e-4) {
+                clicks++;
+                std::printf("  (%s: a burst at %.3f s, %.1f x)\n", presetName(pr), (double)i * 0.001, fr[i] / m);
+            }
+        }
+        CHECK(clicks == 0, "%s: %d clicks in 8 s of drone", presetName(pr), clicks);
+    }
+
     /* the sequencer: each voice its own length on one clock (polymetric), only while SEQ PLAY is on */
     {
         Engine e;

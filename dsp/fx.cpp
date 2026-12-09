@@ -191,7 +191,7 @@ void EffectSlot::run(const float *in, float *wet, int n, float x, float y, float
         reverbSet(1.0f, 2.5f, 6000.0f, 0.2f);
         float t = (0.04f + 1.46f * y * y) * sr, f = 1.05f * x, a = onePoleCoef(5000.0f, sr);
         for (int i = 0; i < n; i++) {
-            dlTime += 0.0005f * (t - dlTime);
+            glide(t, 0.0005f);
             float e = dl.read(dlTime);
             tone1 += a * (e - tone1);
             dl.push(in[i] + ftanh(tone1 * f));
@@ -208,7 +208,7 @@ void EffectSlot::run(const float *in, float *wet, int n, float x, float y, float
             flutPh += 6.3f * isr;
             wobPh -= std::floor(wobPh);
             flutPh -= std::floor(flutPh);
-            dlTime += 0.0005f * (t - dlTime);
+            glide(t, 0.0005f);
             float d = dlTime + depth * (1.0f + fsin01(wobPh)) + depth * 0.12f * (1.0f + fsin01(flutPh));
             float e = dl.read(d);
             tone1 += a * (e - tone1);
@@ -223,7 +223,7 @@ void EffectSlot::run(const float *in, float *wet, int n, float x, float y, float
         float semis = std::round((z - 0.5f) * 24.0f), ratio = fexp2(semis / 12.0f);
         const float win = 0.06f * sr;
         for (int i = 0; i < n; i++) {
-            dlTime += 0.0005f * (t - dlTime);
+            glide(t, 0.0005f);
             float e = dl.read(dlTime);
             ps.push(e);
             float s = pitchShift(psPh, ratio, win);
@@ -357,7 +357,7 @@ void EffectSlot::run(const float *in, float *wet, int n, float x, float y, float
         for (int i = 0; i < n; i++) {
             frzH += (hTo - frzH) * (30.0f / sr);   /* holding and letting go: over ~30 ms, no hard cut */
             const float h = frzH;
-            dlTime += 0.0002f * (len - dlTime);
+            glide(len, 0.0002f);
             float e = dl.read(dlTime);
             dl.push(in[i] * (1.0f - h) + e * h);
             wet[i] = e * (1.0f - 0.4f * z) + reverb(e, true) * z * 1.6f;
@@ -406,7 +406,7 @@ void EffectSlot::run(const float *in, float *wet, int n, float x, float y, float
     case 17: {                           /* SPACEDLY: echoes smeared by allpasses in the loop */
         float t = (0.08f + 1.3f * y * y) * sr, f = 0.97f * x, g = 0.75f * z, a = onePoleCoef(6000.0f, sr);
         for (int i = 0; i < n; i++) {
-            dlTime += 0.0005f * (t - dlTime);
+            glide(t, 0.0005f);
             float e = dl.read(dlTime);
             for (auto &ad : diff)
                 e = ad.run(e, g);

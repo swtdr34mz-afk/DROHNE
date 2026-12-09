@@ -185,7 +185,7 @@ struct Impl {
     bool sepOn[NV] = {};
 
     /* the ear guard */
-    float lim = 1.0f, hfEnv = 0.0f, hfGain = 1.0f, hpz[2] = {}, odcx[2] = {}, odcy[2] = {};
+    float lim = 1.0f, hfEnv = 0.0f, hfGain = 1.0f, hfLast = 1.0f, hpz[2] = {}, odcx[2] = {}, odcy[2] = {};
     float glow = 0.0f;
 
     int ip(int i) const { return (int)std::lround(p[i]); }
@@ -213,7 +213,7 @@ struct Impl {
             s.clear();
         lim = 1.0f;
         hfEnv = 0.0f;
-        hfGain = 1.0f;
+        hfGain = hfLast = 1.0f;
         hpz[0] = hpz[1] = odcx[0] = odcx[1] = odcy[0] = odcy[1] = 0.0f;
     }
 
@@ -489,12 +489,24 @@ struct Impl {
         float hfT = hfEnv > 0.02f ? std::sqrt(0.02f / hfEnv) : 1.0f;
         hfGain += (hfT - hfGain) * (hfT < hfGain ? 0.3f : 0.01f);
         peak *= hfGain;
-        float tg = peak > CEIL ? CEIL / peak : 1.0f;
-        lim = tg < lim ? tg : lim + (tg - lim) * 0.01f;   /* down at once (never over the ceiling), up slowly */
-        const float g = lim * hfGain;
+        float tg = peak > CEIL * 0.92f ? CEIL * 0.92f / peak : 1.0f;
+        const float lim0 = lim, hf0 = hfLast;
+        lim = tg < lim ? tg : lim + (tg - lim) * 0.002f;   /* down within the block, up slowly (no pumping) */
+        hfLast = hfGain;
+        /* the gain glides sample by sample (a step in it is a click); what still pokes over runs into a soft knee
+           below the ceiling, never into a hard clip */
+        auto knee = [](float x) {
+            const float k = CEIL * 0.8f, ax = std::fabs(x);
+            if (ax <= k)
+                return x;
+            const float y = k + (CEIL - k) * ftanh((ax - k) / (CEIL - k));
+            return x < 0.0f ? -y : y;
+        };
         for (int n = 0; n < BLK; n++) {
-            oL[n] = clampf(oL[n] * g, -CEIL, CEIL);
-            oR[n] = clampf(oR[n] * g, -CEIL, CEIL);
+            const float t = (float)(n + 1) / (float)BLK;
+            const float g = (lim0 + (lim - lim0) * t) * (hf0 + (hfGain - hf0) * t);
+            oL[n] = knee(oL[n] * g);
+            oR[n] = knee(oR[n] * g);
         }
         glow += (clampf(p[L_BITE] * 0.6f + lvl, 0.0f, 1.0f) - glow) * 0.02f;
     }
@@ -552,7 +564,7 @@ struct Impl {
             S.wLo += aLo * (y - S.wLo);
             S.wHi += aHi * (y - S.wHi);
             y += 0.33f * S.wLo - 0.3f * (y - S.wHi);
-            out[n] = ftanh(y * 0.85f) / 0.85f + 0.035f * y * y / (1.0f + y * y);
+            out[n] = 0.7f * (ftanh(y * 0.85f) / 0.85f + 0.035f * y * y / (1.0f + y * y));   /* (-3 dB: room before the guard) */
         }
     }
 
@@ -638,7 +650,7 @@ struct Impl {
                 }
                 s *= 0.22f;
                 sd *= 0.1f;
-                s += c2 * 0.5f * (x.ph[7] < 0.5f ? fsin01(x.ph[7] * 0.5f) : -fsin01(x.ph[7] * 0.5f));   /* a round sub */
+                s += c2 * 0.55f * fsin01(x.ph[7]);   /* a round sub (a sine: no edge in it) */
                 step(x.ph[7], d0 * 0.5f);
                 break;
             }
