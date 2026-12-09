@@ -44,6 +44,14 @@ public:
     juce::String lineText(int e) const;
     juce::RangedAudioParameter *param(int i) const;
 
+    /* the sequencer's recording (as on the hardware: TUNE set, FX/SEQ records it as a step; BACK/MULT stores) */
+    int recVoice = -1;
+    std::vector<float> recSteps;
+    void recStart(int v);
+    void recStep();
+    void recStop();
+    void seqAction(int code);
+
     int shownParam = -1;
     double shownAt = -10.0, lastTouch = 0.0;
     juce::String msg;

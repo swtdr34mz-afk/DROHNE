@@ -25,9 +25,9 @@ static const swtd::TipText kTips[] = {
     { "VOLUME", u8"Loudness. Never louder than -3 dBFS." },
     { "PLATE", u8"Touch to play the voice. Lower on the plate: stronger." },
     { "JACK", u8"Click: patch it in the modulation matrix (the display shows the slot)." },
-    { "FX/SEQ", u8"The selected voice's settings: mode, effects, mod shape." },
-    { "BACK/MULT", u8"The modulation matrix (again: back home)." },
-    { "OPT/CFG", u8"Global settings: scale, keys, filter, routing, LFOs, outputs." },
+    { "FX/SEQ", u8"The selected voice's settings: mode, effects, mod shape, its sequence. While recording: records the TUNE as a step." },
+    { "BACK/MULT", u8"The modulation matrix (again: back home). While recording: stores the sequence." },
+    { "OPT/CFG", u8"Global settings: scale, keys, filter, routing, sequencer, LFOs and their sync, outputs." },
     { "SELECT", u8"Picks a line on the display." },
     { "VALUE", u8"Changes the line picked." },
 };

@@ -57,6 +57,12 @@ enum Src { S_OFF, S_LFO1, S_LFO2, S_V1, S_E1 = S_V1 + NV, S_VEL = S_E1 + NV, S_P
 enum Dst { DS_OFF, DS_TUNE, DS_WAV, DS_CTL1, DS_CTL2, DS_AMP, DS_PAN, DS_FXAMT, DS_FXMIX,
            DS_CUT, DS_RESO, DS_BITE, DS_FCTL1, DS_FCTL2, DS_FMIX, NDST };
 
+/* the clock: the sequencer's step (SEQ_RATE) and an LFO's division when synced (its RATE knob), in beats */
+constexpr int SEQ_MAX = 128;             /* steps a voice's sequence holds */
+float seqBeats(int rate);
+float lfoSyncBeats(float rateKnob);
+const char *lfoSyncName(float rateKnob);
+
 /* the factory programs */
 int numPresets();
 const char *presetName(int k);
@@ -89,7 +95,10 @@ public:
     float voiceLevel(int v) const;       /* the envelope, 0..1 */
     float lfo(int l) const;              /* -1..1 */
     float light() const;                 /* the tubes' glow, 0..1 */
-    int seqStep() const { return 0; }
+    int seqStep(int v) const;            /* the step a voice's sequence plays (-1: none) */
+
+    /* a voice's sequence: n TUNE values (0..1, as the knob), n = 0 clears it (call on the audio thread) */
+    void seqSet(int v, const float *tunes, int n);
 
 private:
     std::unique_ptr<Impl> d;

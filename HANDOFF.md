@@ -26,7 +26,10 @@ Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit L
   Grenze: Bild ist 1536 px breit → bei Zoom > 100 % / HiDPI weicher als reiner Code.
 - Screenshot: `cmake -B b -DDROHNE_SNAPSHOT=ON && cmake --build b --target DrohneShot && xvfb-run -a b/DrohneShot_artefacts/Release/DrohneShot out.png 1.0 1 [page] [line]`, `ZOOM=n` für eine Sektion, `TUBES=n [TUBESTEP=k]` Röhren-Einzelbilder tubes_<i>.png
 - Offen: Toms Abnahme der Bild-GUI, Manual + Tooltips aus dem Manual, Homepage-Karte, MPC-Skin?
-- Offen in der Engine: Sequencer pro Stimme, LFO-Sync zur Host-Clock (Parameter später nur anhängen!)
+- Sequencer wie Elmyra 2 (10.12.2026): je Stimme aufgenommene TUNE-Schritte (bis 128, polymetrisch), Params SEQ_PLAY/SEQ_RATE angehängt,
+  Daten im Projekt-State ("seq"), Prozessor setSeq/getSeq (SpinLock, try-lock im Audio-Thread). Bedienung: FX/SEQ-Seite, Zeile SEQ = Aufnahme
+  starten; dann TUNE drehen, FX/SEQ = Schritt (Lampe blinkt), BACK/MULT = speichern; SEQ CLEAR. Abspielen: OPT/CFG > SEQ PLAY.
+  LFO1/2_SYNC angehängt (Rate-Knopf = Teilung 8 Bars..1/32, phasengleich mit dem Host). Tests dafür vorhanden.
 
 ## Was DROHNE ist
 Drone-Synth-Plugin im Geist des Neutral Labs **Queen Elmyra** (Nutzerwunsch eines Supporters).

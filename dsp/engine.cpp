@@ -170,6 +170,11 @@ struct Impl {
     float bendV = 0.0f, wheel = 0.0f, lastVel = 0.0f, lastAt = 0.0f;
     long clock = 0;
     double bpm = 120.0;
+    /* the sequencer: each voice its own steps (polymetric: one clock, each its length) */
+    float seq[NV][SEQ_MAX] = {};
+    int seqLen[NV] = {}, seqCur[NV] = {-1, -1, -1, -1, -1, -1, -1, -1};
+    double ppq = 0.0, stepPos = 0.0;
+    bool hostPlay = false;
 
     /* the block buffers (served sample by sample to any host buffer) */
     float oL[BLK] = {}, oR[BLK] = {};
@@ -284,8 +289,33 @@ struct Impl {
 
         /* the modulation sources */
         float src[NSRC] = {};
-        src[S_LFO1] = lfo[0].run(ip(LFO1_SHP), map::lfoHz(p[LFO1_RATE]), sr, rng);
-        src[S_LFO2] = lfo[1].run(ip(LFO2_SHP), map::lfoHz(p[LFO2_RATE]), sr, rng);
+        /* the clock: the host's position while it plays, else free at its tempo */
+        const double beatsPerBlock = (double)BLK * bpm / 60.0 / (double)sr;
+        for (int l = 0; l < 2; l++) {
+            const int rp = l ? LFO2_RATE : LFO1_RATE, sp = l ? LFO2_SHP : LFO1_SHP;
+            float hz = map::lfoHz(p[rp]);
+            if (sw(l ? LFO2_SYNC : LFO1_SYNC)) {   /* to the clock: a division, in phase with the host's bars */
+                const float beats = lfoSyncBeats(p[rp]);
+                hz = (float)(bpm / 60.0) / beats;
+                if (hostPlay) {
+                    double ph = ppq / beats;
+                    lfo[l].ph = (float)(ph - std::floor(ph));
+                }
+            }
+            src[S_LFO1 + l] = lfo[l].run(ip(sp), hz, sr, rng);
+        }
+        if (sw(SEQ_PLAY)) {
+            const double bs = seqBeats(ip(SEQ_RATE));
+            stepPos = hostPlay ? ppq / bs : stepPos + beatsPerBlock / bs;
+            const long st = (long)std::floor(stepPos);
+            for (int i = 0; i < NV; i++)
+                seqCur[i] = seqLen[i] > 0 ? (int)(((st % seqLen[i]) + seqLen[i]) % seqLen[i]) : -1;
+        } else {
+            stepPos = 0.0;
+            for (int i = 0; i < NV; i++)
+                seqCur[i] = -1;
+        }
+        ppq += beatsPerBlock;
         for (int i = 0; i < NV; i++) {
             src[S_V1 + i] = v[i].modOut;
             src[S_E1 + i] = v[i].env;
@@ -334,7 +364,7 @@ struct Impl {
             if (x.env < 1e-6f && target == 0.0f)
                 x.env = 0.0f;
 
-            const float tuneK = clampf(vp(i, V1_TUNE) + 0.0f, 0.0f, 1.0f);
+            const float tuneK = clampf(seqCur[i] >= 0 ? seq[i][seqCur[i]] : vp(i, V1_TUNE), 0.0f, 1.0f);   /* (the sequence plays TUNE) */
             if (modv) {                  /* a modulation source: an LFO (or its envelope), silent */
                 int shp = ip(V1_MSHP + i * VSTRIDE);
                 float o = shp == 6 ? x.env * 2.0f - 1.0f : x.mlfo.run(shp, map::modVoiceHz(tuneK), sr, x.rng);
@@ -728,7 +758,22 @@ void Engine::panic()
 void Engine::bend(float v) { d->bendV = clampf(v, -1.0f, 1.0f); }
 void Engine::modWheel(float v) { d->wheel = clampf(v, 0.0f, 1.0f); }
 void Engine::tempo(double bpm) { d->bpm = bpm > 1.0 ? bpm : 120.0; }
-void Engine::position(double, bool) {}
+void Engine::position(double ppq, bool playing)
+{
+    d->hostPlay = playing;
+    if (playing)
+        d->ppq = ppq;
+}
+void Engine::seqSet(int v, const float *tunes, int n)
+{
+    if (v < 0 || v >= NV)
+        return;
+    n = std::max(0, std::min(SEQ_MAX, n));
+    for (int k = 0; k < n; k++)
+        d->seq[v][k] = clampf(tunes[k], 0.0f, 1.0f);
+    d->seqLen[v] = n;
+}
+int Engine::seqStep(int v) const { return v >= 0 && v < NV ? d->seqCur[v] : -1; }
 
 void Engine::outputs(float *const *sep, bool split)
 {

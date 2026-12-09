@@ -35,6 +35,8 @@ DrohneProcessor::DrohneProcessor()
     : AudioProcessor(buses()),
       apvts(*this, nullptr, "DROHNE", createLayout())
 {
+    for (auto &st : seqStep)
+        st = -1;
     for (int i = 0; i < NPARAMS; i++)
         raw.push_back(apvts.getRawParameterValue(paramId(i)));
     for (auto &a : lfo)
@@ -275,6 +277,14 @@ void DrohneProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiB
             auto ppq = pos->getPpqPosition();
             engine.position(ppq ? *ppq : 0.0, pos->getIsPlaying() && ppq.hasValue());
         }
+    if (seqDirty.load()) {               /* the sequences changed on the panel (a try: never wait on the audio thread) */
+        const juce::SpinLock::ScopedTryLockType tl(seqLock);
+        if (tl.isLocked()) {
+            for (int v = 0; v < 8; v++)
+                engine.seqSet(v, seqData[v].data(), (int)seqData[v].size());
+            seqDirty = false;
+        }
+    }
     keyboardState.processNextMidiBuffer(midi, 0, n, true);   /* the touch plates join the host's notes */
     int done = 0;
     for (const auto meta : midi) {
@@ -288,7 +298,8 @@ void DrohneProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiB
     if (n > done)
         renderAt(done, n - done);
     light = engine.light();
-    seqStep = engine.seqStep();
+    for (int v = 0; v < 8; v++)
+        seqStep[v] = engine.seqStep(v);
     for (int l = 0; l < 2; l++)
         lfo[l] = engine.lfo(l);
     for (int v = 0; v < 8; v++)
@@ -334,6 +345,22 @@ void DrohneProcessor::setMidiMap(const juce::String &s)
         }
 }
 
+void DrohneProcessor::setSeq(int v, const std::vector<float> &steps)
+{
+    if (v < 0 || v >= 8)
+        return;
+    {
+        const juce::SpinLock::ScopedLockType l(seqLock);
+        seqData[v].assign(steps.begin(), steps.begin() + std::min<size_t>(steps.size(), (size_t)dro::SEQ_MAX));
+    }
+    seqDirty = true;
+}
+std::vector<float> DrohneProcessor::getSeq(int v) const
+{
+    const juce::SpinLock::ScopedLockType l(seqLock);
+    return v >= 0 && v < 8 ? seqData[v] : std::vector<float>();
+}
+
 void DrohneProcessor::getStateInformation(juce::MemoryBlock &destData)
 {
     auto state = apvts.copyState();
@@ -343,6 +370,16 @@ void DrohneProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     state.setProperty("uiFinish", uiFinish.load(), nullptr);
     state.setProperty("outs", splitOuts.load() ? "SPLIT" : "MIX", nullptr);
+    {   /* the sequences: "v:0.3125,0.4;v:..." */
+        juce::StringArray all;
+        for (int v = 0; v < 8; v++) {
+            juce::StringArray st;
+            for (float x : getSeq(v))
+                st.add(juce::String(x, 5));
+            all.add(st.joinIntoString(","));
+        }
+        state.setProperty("seq", all.joinIntoString(";"), nullptr);
+    }
     if (auto xml = state.createXml())
         copyXmlToBinary(*xml, destData);
 }
@@ -358,6 +395,18 @@ void DrohneProcessor::setStateInformation(const void *data, int sizeInBytes)
             uiFinish = juce::jlimit(0, 1, (int)state.getProperty("uiFinish", 0));
             splitOuts = state.getProperty("outs", "MIX").toString() == "SPLIT";
             state.removeProperty("outs", nullptr);
+            {
+                auto all = juce::StringArray::fromTokens(state.getProperty("seq", "").toString(), ";", "");
+                for (int v = 0; v < 8; v++) {
+                    std::vector<float> st;
+                    if (v < all.size())
+                        for (auto &t : juce::StringArray::fromTokens(all[v], ",", ""))
+                            if (t.isNotEmpty())
+                                st.push_back(juce::jlimit(0.0f, 1.0f, t.getFloatValue()));
+                    setSeq(v, st);
+                }
+                state.removeProperty("seq", nullptr);
+            }
             if (state.hasProperty("midimap"))   /* (older projects: the map last used stays) */
                 setMidiMap(state.getProperty("midimap").toString());
             apvts.replaceState(state);

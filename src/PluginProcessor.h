@@ -79,7 +79,12 @@ public:
     static constexpr int PLATE_CHANNEL = 16;
     /* for the panel */
     std::atomic<float> light{0.0f}, lfo[2], voice[8];
-    std::atomic<int> seqStep{0};
+    std::atomic<int> seqStep[8];             /* the step each voice's sequence plays (-1: none) */
+
+    /* the sequences (each voice its recorded TUNE steps, up to dro::SEQ_MAX): set from the panel, sent to the engine
+     * at the next block, kept with the project */
+    void setSeq(int v, const std::vector<float> &steps);
+    std::vector<float> getSeq(int v) const;
     std::atomic<float> uiScale{0.8f};
     std::atomic<bool> uiScaleSet{false};       /* (a size chosen: else the window opens at its first size) */
     std::atomic<int> uiFinish{0};            /* the panel's finish (Look.h), kept with the project */
@@ -110,6 +115,9 @@ public:
     swtd::remote::Remote remote{"DROHNE", juce::Colour(0xffffb02e), this};
 
 private:
+    mutable juce::SpinLock seqLock;
+    std::vector<float> seqData[8];
+    std::atomic<bool> seqDirty{true};
     void setupRemote();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DrohneProcessor)

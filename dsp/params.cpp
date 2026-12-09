@@ -24,6 +24,7 @@ const char *const CH_FX[NFX] = {"SHIMMER", "CLOUD",    "HALL",    "ECHOVERB", "T
 const char *const CH_FTYPE[] = {"LP", "BP", "HP"};
 const char *const CH_CARD[] = {"NONE", "DIODE", "GERMANIUM", "CAP", "LED", "LDR", "ZENER"};
 const char *const CH_ROUTE[] = {"STEREO", "DUAL MONO", "CHAIN"};
+const char *const CH_SEQRATE[] = {"4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16"};
 const char *const CH_QUANT[] = {"FREE", "12-EDO", "7-EDO", "9-EDO", "15-EDO", "17-EDO", "MAJOR", "MINOR", "PENTA"};
 const char *const CH_KEYS[] = {"VOICE", "PITCH"};
 const char *const CH_BEND[] = {"OFF", "1", "2", "7", "12"};
@@ -57,6 +58,22 @@ const ParamDef PARAMS[NPARAMS] = {
 };
 #undef P
 
+float seqBeats(int rate)
+{
+    static const float B[7] = {16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f};
+    return B[rate < 0 ? 0 : rate > 6 ? 6 : rate];
+}
+static int lfoDiv(float v) { int k = (int)(v * 9.0f); return k < 0 ? 0 : k > 8 ? 8 : k; }
+float lfoSyncBeats(float v)
+{
+    static const float B[9] = {32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 0.125f};
+    return B[lfoDiv(v)];
+}
+const char *lfoSyncName(float v)
+{
+    static const char *const N[9] = {"8 BARS", "4 BARS", "2 BARS", "1 BAR", "1/2", "1/4", "1/8", "1/16", "1/32"};
+    return N[lfoDiv(v)];
+}
 const char *fxName(int fx) { return CH_FX[fx < 0 ? 0 : fx >= NFX ? NFX - 1 : fx]; }
 const char *fxLabel(int fx, int k) { return FX_LABEL[fx < 0 ? 0 : fx >= NFX ? NFX - 1 : fx][k < 0 ? 0 : k > 2 ? 2 : k]; }
 

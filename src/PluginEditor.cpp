@@ -1142,6 +1142,8 @@ std::vector<int> Panel::entries() const
     case P_VOICE:
         for (int k : {V1_MODE, V1_MSHP, V1_FX1, V1_FX2, V1_FXAMT, V1_FXMIX, V1_DRONE, V1_MOD})
             e.push_back(k + b);
+        e.push_back(-2);                         /* SEQ: its steps; turn or click: record */
+        e.push_back(-3);                         /* SEQ CLEAR */
         break;
     case P_MATRIX:
         for (int m = 0; m < 8; m++)
@@ -1149,7 +1151,7 @@ std::vector<int> Panel::entries() const
                 e.push_back(k + m * MSTRIDE);
         break;
     case P_GLOBAL:
-        for (int k : {QUANT, KEYS, GLIDE, BEND, FTYPE, CARD, ROUTE, LINK, L_FX, R_FX, LFO1_RATE, LFO1_SHP, LFO2_RATE, LFO2_SHP})
+        for (int k : {QUANT, KEYS, GLIDE, BEND, FTYPE, CARD, ROUTE, LINK, L_FX, R_FX, SEQ_PLAY, SEQ_RATE, LFO1_RATE, LFO1_SHP, LFO1_SYNC, LFO2_RATE, LFO2_SHP, LFO2_SYNC})
             e.push_back(k);
         e.push_back(-1);                         /* OUTS (not a parameter: kept with the project) */
         break;
@@ -1165,8 +1167,16 @@ juce::String Panel::lineText(int i) const
     if (i < 0 || i >= (int)lines.size())
         return {};
     int p = lines[(size_t)i];
-    if (p < 0)
+    if (p == -1)
         return juce::String("OUTS\t") + (proc.splitOuts.load() ? "SPLIT" : "MIX");
+    if (p == -2) {
+        if (recVoice == selVoice)
+            return "SEQ\tREC " + juce::String((int)recSteps.size());
+        const int n = (int)proc.getSeq(selVoice).size();
+        return "SEQ\t" + (n ? juce::String(n) + " STEPS" : juce::String("EMPTY"));
+    }
+    if (p == -3)
+        return "SEQ CLEAR\t" + juce::String(proc.getSeq(selVoice).empty() ? "-" : ">");
     char t[48];
     paramText(p, proc.apvts.getRawParameterValue(PARAMS[p].id)->load(), t, sizeof t);
     juce::String name = PARAMS[p].name;
@@ -1179,6 +1189,10 @@ juce::String Panel::lineText(int i) const
     }
     if (p == L_FX || p == R_FX)
         name = p == L_FX ? "FX L" : "FX R";
+    name = name.replace("SEQUENCER", "SEQ");
+    if ((p == LFO1_RATE && proc.apvts.getRawParameterValue(PARAMS[LFO1_SYNC].id)->load() >= 0.5f) ||
+        (p == LFO2_RATE && proc.apvts.getRawParameterValue(PARAMS[LFO2_SYNC].id)->load() >= 0.5f))   /* (synced: a division) */
+        return name + "\t" + juce::String(lfoSyncName(proc.apvts.getRawParameterValue(PARAMS[p].id)->load()));
     return name + "\t" + juce::String(t);
 }
 
@@ -1214,7 +1228,7 @@ void Panel::valueTurn(int d)
         return;
     int p = lines[(size_t)item];
     if (p < 0) {
-        proc.splitOuts = !proc.splitOuts.load();
+        seqAction(p);
         return;
     }
     auto *prm = param(p);
@@ -1233,7 +1247,7 @@ void Panel::entryMenu(int line)
         return;
     int p = lines[(size_t)line];
     if (p < 0) {
-        proc.splitOuts = !proc.splitOuts.load();
+        seqAction(p);
         return;
     }
     const auto &def = PARAMS[p];
@@ -1252,6 +1266,52 @@ void Panel::entryMenu(int line)
                 prm->endChangeGesture();
             }
     });
+}
+
+/* the lines that are no parameter: OUTS (-1), SEQ (-2: record or store), SEQ CLEAR (-3) */
+void Panel::seqAction(int code)
+{
+    if (code == -1)
+        proc.splitOuts = !proc.splitOuts.load();
+    else if (code == -2)
+        recVoice >= 0 ? recStop() : recStart(selVoice);
+    else if (code == -3) {
+        if (recVoice == selVoice)
+            recSteps.clear();
+        proc.setSeq(selVoice, {});
+        message("VOICE " + juce::String(selVoice + 1) + "\nSEQUENCE CLEARED");
+    }
+}
+
+void Panel::recStart(int v)
+{
+    recVoice = v;
+    recSteps.clear();
+    message("REC VOICE " + juce::String(v + 1) + "\nSET TUNE, PRESS FX/SEQ\nBACK/MULT: STORE");
+}
+
+void Panel::recStep()
+{
+    if (recVoice < 0 || (int)recSteps.size() >= SEQ_MAX)
+        return;
+    recSteps.push_back(proc.apvts.getRawParameterValue(PARAMS[V1_TUNE + recVoice * VSTRIDE].id)->load());
+    char t[48];
+    paramText(V1_TUNE + recVoice * VSTRIDE, recSteps.back(), t, sizeof t);
+    message("REC VOICE " + juce::String(recVoice + 1) + "\nSTEP " + juce::String((int)recSteps.size()) + "  " + juce::String(t) +
+            "\nBACK/MULT: STORE");
+}
+
+void Panel::recStop()
+{
+    if (recVoice < 0)
+        return;
+    const int v = recVoice, n = (int)recSteps.size();
+    if (n > 0)
+        proc.setSeq(v, recSteps);
+    recVoice = -1;
+    recSteps.clear();
+    message("VOICE " + juce::String(v + 1) + "\n" + (n ? juce::String(n) + " STEPS STORED" : juce::String("NOTHING RECORDED")) +
+            (n && !proc.apvts.getRawParameterValue(PARAMS[SEQ_PLAY].id)->load() ? "\nSEQ PLAY: OPT/CFG" : ""));
 }
 
 void Panel::stepProgram(int d)
@@ -1442,8 +1502,11 @@ void Panel::build()
         auto *enc = e == 0 ? add<Encoder>([this](int d) { selectTurn(d); }, "SELECT") : add<Encoder>([this](int d) { valueTurn(d); }, "VALUE");
         place(enc, {k.x, k.y}, k.r * 2.0f + 12.0f, k.r * 2.0f + 12.0f);
     }
-    place(add<LampKey>([this] { openPage(page == P_VOICE ? P_HOME : P_VOICE); }, [this] { return page == P_VOICE; }, "FX/SEQ"), {KEY_X[0], KEY_Y}, 30.0f, 22.0f);
-    place(add<LampKey>([this] { openPage(page != P_HOME ? P_HOME : P_MATRIX); }, [this] { return page == P_MATRIX; }, "BACK/MULT"), {KEY_X[1], KEY_Y}, 30.0f, 22.0f);
+    /* while recording: FX/SEQ records a step (its lamp blinks), BACK/MULT stores */
+    place(add<LampKey>([this] { if (recVoice >= 0) recStep(); else openPage(page == P_VOICE ? P_HOME : P_VOICE); },
+                       [this] { return recVoice >= 0 ? (juce::Time::getMillisecondCounter() / 300) % 2 == 0 : page == P_VOICE; }, "FX/SEQ"),
+          {KEY_X[0], KEY_Y}, 30.0f, 22.0f);
+    place(add<LampKey>([this] { if (recVoice >= 0) recStop(); else openPage(page != P_HOME ? P_HOME : P_MATRIX); }, [this] { return page == P_MATRIX; }, "BACK/MULT"), {KEY_X[1], KEY_Y}, 30.0f, 22.0f);
     place(add<LampKey>([this] { openPage(page == P_GLOBAL ? P_HOME : P_GLOBAL); }, [this] { return page == P_GLOBAL; }, "OPT/CFG"), {KEY_X[2], KEY_Y}, 30.0f, 22.0f);
 }
 
@@ -1516,7 +1579,7 @@ void Panel::timerCallback()
 {
     for (auto *l : live)
         l->poll();
-    if (msg.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() * 0.001 - shownAt > SHOW_FOR + 1.4)
+    if (msg.isNotEmpty() && recVoice < 0 && juce::Time::getMillisecondCounterHiRes() * 0.001 - shownAt > SHOW_FOR + 1.4)
         msg.clear();
 }
 

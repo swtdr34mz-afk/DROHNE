@@ -297,6 +297,50 @@ int main(int argc, char **argv)
                       map::attack(v[V1_ENV + i * VSTRIDE]), map::release(v[V1_ENV + i * VSTRIDE]));
     }
 
+    /* the sequencer: each voice its own length on one clock (polymetric), only while SEQ PLAY is on */
+    {
+        Engine e;
+        e.prepare(48000);
+        const float a[3] = {0.2f, 0.3f, 0.4f}, b[5] = {0.1f, 0.2f, 0.3f, 0.4f, 0.5f};
+        e.seqSet(0, a, 3);
+        e.seqSet(1, b, 5);
+        e.set(SEQ_RATE, 6.0f);           /* 1/16 at 120 bpm: 0.125 s a step */
+        float L[256], R[256];
+        bool seen0[3] = {}, seen1[5] = {};
+        for (int k = 0; k < 48000 / 256; k++)
+            e.render(L, R, 256);
+        CHECK(e.seqStep(0) == -1, "sequencer runs without SEQ PLAY");
+        e.set(SEQ_PLAY, 1.0f);
+        for (int k = 0; k < 2 * 48000 / 256; k++) {
+            e.render(L, R, 256);
+            if (e.seqStep(0) >= 0) seen0[e.seqStep(0)] = true;
+            if (e.seqStep(1) >= 0) seen1[e.seqStep(1)] = true;
+            CHECK(e.seqStep(2) == -1, "a voice without steps plays a step");
+        }
+        for (bool x : seen0) CHECK(x, "sequencer: voice 1 skips a step");
+        for (bool x : seen1) CHECK(x, "sequencer: voice 2 skips a step");
+        e.position(4.0, true);           /* the host at beat 4 plays: step 16 -> voice 1 at 16 % 3 = 1 */
+        e.render(L, R, 16);
+        CHECK(e.seqStep(0) == 1, "sequencer not in step with the host (%d)", e.seqStep(0));
+    }
+    /* an LFO synced: 1/4 at 120 bpm is 2 Hz */
+    {
+        Engine e;
+        e.prepare(48000);
+        e.set(LFO1_SYNC, 1.0f);
+        e.set(LFO1_RATE, 0.62f);         /* (the 1/4 division) */
+        CHECK(std::fabs(lfoSyncBeats(0.62f) - 1.0f) < 1e-6f, "LFO sync: 0.62 is not 1/4 (%s)", lfoSyncName(0.62f));
+        float L[16], R[16], last = 0.0f;
+        int ups = 0;
+        for (int k = 0; k < 2 * 48000 / 16; k++) {
+            e.render(L, R, 16);
+            float v = e.lfo(0);
+            if (last < 0.0f && v >= 0.0f) ups++;
+            last = v;
+        }
+        CHECK(ups >= 3 && ups <= 5, "LFO sync: %d cycles in 2 s at 1/4, 120 bpm (want 4)", ups);
+    }
+
     std::printf(failures ? "%d FAILED\n" : "all passed\n", failures);
     return failures ? 1 : 0;
 }

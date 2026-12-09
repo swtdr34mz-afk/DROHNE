@@ -5,4 +5,6 @@
 - First version: eight voices, stereo tube, filter with component cards, effects, modulation matrix
 - Sound made for drones: every oscillator drifts like an analog one, two of them always beat slowly, the timbre breathes over minutes, the oscillators spread left and right (mono-safe), seven saws per voice in SUPER, a warm shelf and tape-like saturation after the filter
 - Factory programs rebuilt as drones: slow swells, long tails, octaves and fifths, rooms and clouds on both sides
+- Sequencer: each voice records its own TUNE steps (up to 128, any length: polymetric), played to the host's clock or free at its tempo; rates from 4 bars to 1/16
+- LFO sync: either LFO to the clock (8 bars to 1/32), in phase with the host's bars
 - Panel: a painted panel with turning knobs, moving faders, flipping toggles, three living tubes (pulse, flicker, crackle) and a slowly breathing lamp behind the brass mesh
