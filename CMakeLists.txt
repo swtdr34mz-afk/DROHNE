@@ -68,12 +68,14 @@ juce_add_binary_data(DroData SOURCES
 target_sources(Drohne PRIVATE
     swtd-remote/SwtdRemote.cpp
     src/PluginProcessor.cpp
+    src/PluginEditor.cpp
+    src/ui/Look.cpp
     dsp/engine.cpp
     dsp/fx.cpp
     dsp/params.cpp
     dsp/presets.cpp)
 
-target_include_directories(Drohne PRIVATE dsp src swtd-remote)
+target_include_directories(Drohne PRIVATE dsp src swtd-remote src/ui)
 
 target_compile_definitions(Drohne PUBLIC
     JUCE_WEB_BROWSER=0
@@ -90,3 +92,15 @@ target_link_libraries(Drohne
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# a picture of the editor, without a window (tools/snapshot.cpp): -DDROHNE_SNAPSHOT=ON
+option(DROHNE_SNAPSHOT "build DrohneShot, the editor's picture" OFF)
+if(DROHNE_SNAPSHOT)
+    juce_add_console_app(DrohneShot PRODUCT_NAME "DrohneShot")
+    target_sources(DrohneShot PRIVATE tools/snapshot.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp
+        src/ui/Look.cpp dsp/engine.cpp dsp/fx.cpp dsp/params.cpp dsp/presets.cpp)
+    target_include_directories(DrohneShot PRIVATE dsp src swtd-remote src/ui)
+    target_compile_definitions(DrohneShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
+        JucePlugin_Build_Standalone=0)
+    target_link_libraries(DrohneShot PRIVATE DroData juce::juce_audio_utils juce::juce_recommended_config_flags)
+endif()

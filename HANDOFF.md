@@ -1,6 +1,6 @@
 # HANDOFF – DROHNE
 
-Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit Label `hold`) · nächster Schritt: GUI
+Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit Label `hold`) · GUI steht (Edelstahl-Look), nächster Schritt: Feinschliff nach Toms Feedback
 
 ## Was steht (Branch grundgeruest)
 - Infrastruktur aus SOLARIUM-23A übernommen: CMake/JUCE 8, CI (privat → nur Linux), Auto-Release/Automerge, Mac-.pkg, Phone-Remote
@@ -8,7 +8,12 @@ Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit L
   Röhre + SVF mit 7 Karten L/R, LINK, Routing STEREO/DUAL MONO/CHAIN, Quantisierung inkl. EDOs, KEYS VOICE/PITCH, 2 LFOs,
   Matrix 8 Slots, Gehörschutz −3 dBFS, 8 Einzelausgänge), 179 Parameter (`tools/gen_params.py`), 12 Presets
 - `tests/engine_tests.cpp`: alles grün (Presets, Blockgrößen, Sweeps, Modi/FX/Karten/Routing, Screaming-Patch, langes Release, MOD stumm, DRONE, PITCH)
-- Plugin baut lokal unter Linux; Editor ist vorerst der generische Host-Editor
+- GUI (src/PluginEditor.cpp, src/ui/Look.cpp): gebürsteter Edelstahl in Blechen mit Fugen und Gummileiste (Stil Edelstahl-Sportwagen, Wunsch),
+  schwarze Lamellen-Seitenteile, Fenster mit drei leuchtenden Glasröhren als /// (Logo-Streifen, kein Film-Y/keine Film-Schriften),
+  leuchtender Kabelkanal als Bus, Cyan als einzige Leuchtfarbe, Display-Seiten VOICE/MATRIX/GLOBAL, Klick auf Buchse patcht in die Matrix,
+  Karten-Sockel, Touch-Plates (Kanal 16), Section-Zoom (römische Ziffer, VCF, Logo, BITE), Tooltips/?-Knopf, Fenstergröße gespeichert
+- Screenshot: `cmake -B b -DDROHNE_SNAPSHOT=ON && cmake --build b --target DrohneShot && xvfb-run -a b/DrohneShot_artefacts/Release/DrohneShot out.png 1.0 1 [page] [line]`, `ZOOM=n` für eine Sektion
+- Offen: Cockpit-Details (Tom hat Cockpit-Fotos geschickt: Kabelbündel, Lampen-Tasten), Manual + Tooltips aus dem Manual, Homepage-Karte, MPC-Skin?
 - Offen in der Engine: Sequencer pro Stimme, LFO-Sync zur Host-Clock (Parameter später nur anhängen!)
 
 ## Was DROHNE ist

@@ -77,8 +77,6 @@ void DrohneProcessor::setupRemote()
     remote.start();
 }
 
-/* the panel comes in the next step: until then the host's own controls */
-juce::AudioProcessorEditor *DrohneProcessor::createEditor() { return new juce::GenericAudioProcessorEditor(*this); }
 
 /* ----------------------------------------------------------------------------------- programs --- */
 juce::File DrohneProcessor::presetFolder()
@@ -342,6 +340,7 @@ void DrohneProcessor::getStateInformation(juce::MemoryBlock &destData)
     state.setProperty("midimap", midiMap(), nullptr);
     state.setProperty("program", program, nullptr);
     state.setProperty("uiScale", uiScale.load(), nullptr);
+    state.setProperty("uiScaleSet", uiScaleSet.load(), nullptr);
     state.setProperty("uiFinish", uiFinish.load(), nullptr);
     state.setProperty("outs", splitOuts.load() ? "SPLIT" : "MIX", nullptr);
     if (auto xml = state.createXml())
@@ -354,7 +353,8 @@ void DrohneProcessor::setStateInformation(const void *data, int sizeInBytes)
         if (xml->hasTagName(apvts.state.getType())) {
             auto state = juce::ValueTree::fromXml(*xml);
             program = juce::jlimit(0, juce::jmax(0, programCount() - 1), (int)state.getProperty("program", 0));
-            uiScale = juce::jlimit(0.5f, 1.5f, (float)state.getProperty("uiScale", 0.8f));
+            uiScale = juce::jlimit(0.3f, 2.0f, (float)state.getProperty("uiScale", 0.8f));
+            uiScaleSet = (bool)state.getProperty("uiScaleSet", false);
             uiFinish = juce::jlimit(0, 1, (int)state.getProperty("uiFinish", 0));
             splitOuts = state.getProperty("outs", "MIX").toString() == "SPLIT";
             state.removeProperty("outs", nullptr);
