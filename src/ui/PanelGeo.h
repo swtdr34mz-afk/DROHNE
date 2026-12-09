@@ -13,4 +13,5 @@ inline constexpr K ENV[8] = {{181.5f, 802.5f, 12.4f}, {335.5f, 803.5f, 12.4f}, {
 inline constexpr K SEL[8] = {{113.5f, 798.5f, 10.3f}, {267.5f, 798.5f, 10.3f}, {423.5f, 800.5f, 10.2f}, {578.5f, 800.5f, 11.4f}, {898.5f, 801.5f, 10.3f}, {1052.5f, 801.5f, 10.2f}, {1207.5f, 801.5f, 10.3f}, {1361.5f, 801.5f, 10.3f}};
 inline constexpr K ENC[2] = {{733.5f, 766.5f, 16.4f}, {802.5f, 766.5f, 16.4f}};
 inline constexpr float TUBES[4] = {694.0f, 388.0f, 154.0f, 162.0f};   /* res/tubeglow.png's place */
+inline constexpr float MESH[4] = {690.0f, 866.0f, 160.0f, 136.0f};   /* res/meshglow.png's place */
 } // namespace geo

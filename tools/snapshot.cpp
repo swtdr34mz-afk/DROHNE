@@ -56,7 +56,12 @@ int main(int argc, char **argv)
         if (auto *panel = findPanel(*ed)) {
             for (int i = 0; i < std::atoi(std::getenv("TUBES")); i++) {
                 panel->animate(i == 0 ? 1 : (std::getenv("TUBESTEP") ? std::atoi(std::getenv("TUBESTEP")) : 3));
-                auto im = panel->createComponentSnapshot({690, 384, 162, 170}, true, 3.0f);
+                juce::Rectangle<int> a(690, 384, 162, 170);
+                if (auto *c = std::getenv("CROP")) {   /* another place: CROP=x,y,w,h */
+                    auto t = juce::StringArray::fromTokens(c, ",", "");
+                    if (t.size() == 4) a = {t[0].getIntValue(), t[1].getIntValue(), t[2].getIntValue(), t[3].getIntValue()};
+                }
+                auto im = panel->createComponentSnapshot(a, true, 3.0f);
                 juce::File f = juce::File::getCurrentWorkingDirectory().getChildFile("tubes_" + juce::String(i) + ".png");
                 f.deleteFile();
                 juce::FileOutputStream os(f);

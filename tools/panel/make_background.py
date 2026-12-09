@@ -134,7 +134,6 @@ def zone(x0, y0, x1, y1): region[y0:y1, x0:x1] = 1.0
 zone(30, 18, 1510, 52)          # the patch field's lamps (row one)
 zone(640, 20, 900, 150)         # the centre's jacks
 zone(690, 800, 848, 830)        # the lamp keys
-zone(690, 870, 848, 1000)       # the glow behind the mesh
 for (x, y, r) in geo["SEL"]: zone(int(x) - 34, int(y) - 14, int(x) - 6, int(y) + 14)   # beside SEL
 orange = ((Hh >= 7) & (Hh <= 30)).astype(np.float32)
 red = (((Hh <= 7) | (Hh >= 168)) & (V > 120)).astype(np.float32)
@@ -168,6 +167,14 @@ glow = np.clip(np.maximum(cyan, core), 0, 1)
 glow = cv2.GaussianBlur(glow, (0, 0), 1.2)
 cv2.imwrite(os.path.join(ROOT, "res/tubeglow.png"), (glow * 255).astype(np.uint8))
 
+# --- the lamp behind the brass mesh: it keeps its own warm glow (as painted); its light as a mask, for a slow pulse --
+MX0, MY0, MX1, MY1 = 690, 866, 850, 1002
+mw = out[MY0:MY1, MX0:MX1].astype(np.float32)
+mb, mg, mr = mw[..., 0], mw[..., 1], mw[..., 2]
+warm = np.clip((mr - mb - 35) / 110, 0, 1) * np.clip((mr - 70) / 140, 0, 1)
+warm = cv2.GaussianBlur(warm, (0, 0), 0.7)
+cv2.imwrite(os.path.join(ROOT, "res/meshglow.png"), (warm * 255).astype(np.uint8))
+
 # --- the geometry for the code ---------------------------------------------------------------------------------------
 with open(os.path.join(ROOT, "src/ui/PanelGeo.h"), "w") as f:
     f.write("/* SPDX-License-Identifier: MPL-2.0\n * Copyright (C) 2026 swtdr34mz (DROHNE) */\n")
@@ -176,5 +183,6 @@ with open(os.path.join(ROOT, "src/ui/PanelGeo.h"), "w") as f:
     for name, pts, _ in APPROX:
         f.write("inline constexpr K %s[%d] = {%s};\n" % (name, len(geo[name]), ", ".join("{%.1ff, %.1ff, %.1ff}" % p for p in geo[name])))
     f.write("inline constexpr float TUBES[4] = {%d.0f, %d.0f, %d.0f, %d.0f};   /* res/tubeglow.png's place */\n" % (TX0, TY0, TX1 - TX0, TY1 - TY0))
+    f.write("inline constexpr float MESH[4] = {%d.0f, %d.0f, %d.0f, %d.0f};   /* res/meshglow.png's place */\n" % (MX0, MY0, MX1 - MX0, MY1 - MY0))
     f.write("} // namespace geo\n")
 print("res/panel.jpg", out.shape, "tubeglow", glow.shape)

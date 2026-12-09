@@ -13,7 +13,8 @@ Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit L
   res/tubeglow.png (Lichtmaske der drei Röhren) und src/ui/PanelGeo.h (Knopfpositionen per Hough-Kreisen gemessen).
   Der Code zeichnet darauf: Zeiger (drawPointer), Fader (Schlitz + FRANZBÄR-Kappe), SOLARIUM-Kippschalter, LEDs, Tasten-Druck,
   Touch-Plate-Glow, Seg/OLED, Lampentasten, alle Band-Beschriftungen neu (Patchfeld, Ziffern, FX/SEQ…), echter Maker-Tag.
-  TubeLight: eigener 30-fps-Takt, je Röhre Atmen/Flackern/Einbrüche, Plasma-Band, Brutzel-Bögen + Funken, stärker mit proc.light.
+  Kippschalter: SOLARIUM-Bild, abgedunkelt (Toggle::paint, Wunsch 9.12.). Lampe hinterm Messinggitter bleibt orange (Wunsch, Ausnahme von Cyan),
+  MeshGlow pulsiert langsam (res/meshglow.png). TubeLight: eigener 30-fps-Takt, je Röhre Atmen/Flackern/Einbrüche, Plasma-Band, Brutzel-Bögen + Funken, stärker mit proc.light.
   Neues Bild: Koordinaten in make_background.py und oben in PluginEditor.cpp neu messen (Raster-Crops), Skript laufen lassen.
   Grenze: Bild ist 1536 px breit → bei Zoom > 100 % / HiDPI weicher als reiner Code.
 - Screenshot: `cmake -B b -DDROHNE_SNAPSHOT=ON && cmake --build b --target DrohneShot && xvfb-run -a b/DrohneShot_artefacts/Release/DrohneShot out.png 1.0 1 [page] [line]`, `ZOOM=n` für eine Sektion, `TUBES=n [TUBESTEP=k]` Röhren-Einzelbilder tubes_<i>.png

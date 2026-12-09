@@ -159,7 +159,33 @@ class Toggle : public juce::Component, public Panel::Live
 {
 public:
     Toggle(Panel &p, int prm) : panel(p), index(prm), prmp(p.param(prm)) {}
-    void paint(juce::Graphics &g) override { drawToggle(g, getLocalBounds().toFloat(), on); }
+    /* (SOLARIUM's toggle, taken down to the panel's darker steel: made once per state and pixel density) */
+    void paint(juce::Graphics &g) override
+    {
+        const float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
+        auto &img = pic[on ? 1 : 0];
+        if (img.isNull() || sc != picScale[on ? 1 : 0]) {
+            picScale[on ? 1 : 0] = sc;
+            const int w = juce::jmax(1, (int)std::ceil((float)getWidth() * sc)), h = juce::jmax(1, (int)std::ceil((float)getHeight() * sc));
+            img = juce::Image(juce::Image::ARGB, w, h, true);
+            {
+                juce::Graphics tg(img);
+                tg.addTransform(juce::AffineTransform::scale(sc));
+                drawToggle(tg, getLocalBounds().toFloat(), on);
+            }
+            juce::Image::BitmapData bd(img, juce::Image::BitmapData::readWrite);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    auto c = bd.getPixelColour(x, y);
+                    if (c.getAlpha() == 0)
+                        continue;
+                    auto dk = [](float v) { return 0.6f * std::pow(v, 1.18f); };   /* darker, the highlights kept a little */
+                    bd.setPixelColour(x, y, juce::Colour::fromFloatRGBA(dk(c.getFloatRed()) * 0.98f, dk(c.getFloatGreen()) * 0.99f, dk(c.getFloatBlue()),
+                                                                        c.getFloatAlpha()));
+                }
+        }
+        g.drawImage(img, getLocalBounds().toFloat());
+    }
     void poll() override
     {
         bool v = prmp && prmp->getValue() >= 0.5f;
@@ -185,6 +211,8 @@ private:
     int index;
     juce::RangedAudioParameter *prmp;
     bool on = false;
+    juce::Image pic[2];
+    float picScale[2] = {0.0f, 0.0f};
 };
 
 /* ------------------------------------------------------------------------------- a fader --- */
@@ -747,6 +775,61 @@ private:
     std::vector<Spark> sparks;
 };
 
+/* The lamp behind the brass mesh: it keeps its painted warm glow and breathes, slowly (a little more when the synth
+ * plays). Its light: a mask of the painted glow (res/meshglow.png), dimmed or brightened. */
+class MeshGlow : public juce::Component, private juce::Timer
+{
+public:
+    explicit MeshGlow(Panel &p) : panel(p)
+    {
+        setInterceptsMouseClicks(false, false);
+        auto m = juce::ImageFileFormat::loadFrom(BinaryData::meshglow_png, (size_t)BinaryData::meshglow_pngSize);
+        if (m.isValid()) {
+            const int w = m.getWidth(), h = m.getHeight();
+            light = juce::Image(juce::Image::ARGB, w, h, true);
+            shade = juce::Image(juce::Image::ARGB, w, h, true);
+            juce::Image::BitmapData src(m, juce::Image::BitmapData::readOnly);
+            juce::Image::BitmapData dl(light, juce::Image::BitmapData::writeOnly), ds(shade, juce::Image::BitmapData::writeOnly);
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++) {
+                    const float a = src.getPixelColour(x, y).getFloatRed();
+                    dl.setPixelColour(x, y, juce::Colour(0xffff8a2a).interpolatedWith(juce::Colour(0xffffe2a8), a * a * 0.8f).withAlpha(a));
+                    ds.setPixelColour(x, y, juce::Colour(0xff0a0502).withAlpha(a));
+                }
+        }
+        startTimerHz(20);
+    }
+    void paint(juce::Graphics &g) override
+    {
+        const float tw = juce::MathConstants<float>::twoPi;
+        const float b = 0.5f + 0.5f * std::sin(tw * 0.16f * t) * (0.85f + 0.15f * std::sin(tw * 0.05f * t)) + 0.02f * std::sin(tw * 1.3f * t) + 0.25f * lv;
+        const auto r = getLocalBounds().toFloat();
+        if (b < 0.55f) {
+            g.setOpacity(juce::jmin(0.7f, (0.55f - b) * 1.3f));
+            g.drawImage(shade, r);
+        } else {
+            g.setOpacity(juce::jmin(0.9f, (b - 0.55f) * 1.5f));
+            g.drawImage(light, r);
+        }
+    }
+    void advance(int frames)
+    {
+        for (int i = 0; i < frames; i++)
+            timerCallback();
+    }
+
+private:
+    void timerCallback() override
+    {
+        t += 1.0f / 20.0f;
+        lv += (juce::jlimit(0.0f, 1.0f, panel.proc.light.load()) - lv) * 0.05f;
+        repaint();
+    }
+    Panel &panel;
+    juce::Image light, shade;
+    float t = 0.0f, lv = 0.0f;
+};
+
 /* ---------------------------------------------------------------------------------- the OLED --- */
 class Oled : public juce::Component, public Panel::Live
 {
@@ -1239,7 +1322,8 @@ void Panel::build()
         knob(V1_ENV + b, geo::ENV[v]);
         add<Plates>(*this, v)->setBounds(R(PLATE_A[v] - 24.0f, plateY(v) - 25.0f, PLATE_B[v] - PLATE_A[v] + 48.0f, 50.0f).toNearestInt());
     }
-    /* the tubes' light */
+    /* the tubes' light, the lamp behind the mesh */
+    add<MeshGlow>(*this)->setBounds(R(geo::MESH[0], geo::MESH[1], geo::MESH[2], geo::MESH[3]).toNearestInt());
     add<TubeLight>(*this)->setBounds(R(geo::TUBES[0], geo::TUBES[1], geo::TUBES[2], geo::TUBES[3]).toNearestInt());
     /* the display, its knobs and keys */
     add<Oled>(*this)->setBounds(OLED.toNearestInt());
@@ -1311,8 +1395,12 @@ void Panel::paint(juce::Graphics &g)
 void Panel::animate(int frames)
 {
     for (auto *c : getChildren())
+    {
         if (auto *t = dynamic_cast<TubeLight *>(c))
             t->advance(frames);
+        if (auto *m = dynamic_cast<MeshGlow *>(c))
+            m->advance(frames);
+    }
 }
 
 void Panel::timerCallback()
