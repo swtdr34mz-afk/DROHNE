@@ -1,0 +1,56 @@
+# HANDOFF – DROHNE
+
+Stand: 9.12.2026 · Repo leer bis auf diese Datei · nächster Schritt: Bau starten
+
+## Was DROHNE ist
+Drone-Synth-Plugin im Geist des Neutral Labs **Queen Elmyra** (Nutzerwunsch eines Supporters).
+Formate wie immer: VST3/LV2/Standalone (Win/Mac/Linux), Mac-.pkg. **Kein MPE.**
+Repo privat → vorerst nur Linux-Builds; beim Öffentlichmachen kommen Windows/Mac dazu.
+
+**Vor dem Start:** Skill `swtdr34mz-plugin-standard` lesen (v. a. Abschnitt 2a + GUI-Lehren aus F1VE) und befolgen.
+
+## Klang / Funktionen
+- **8 Stimmen**, je bis zu **3 Oszillatoren**; Modi: Wavetable, FM, Resonator (+ weitere)
+- Pro Stimme: TUNE, WAV, CTL1, CTL2, AMP-Fader, PAN, ENV (Attack/Release), SEL/DRONE-Taste, MOD-Kippschalter
+- **MOD-Programme** pro Stimme (aus Elmyra 2): Detune, Sub, Chord (1-5-8, Dur, Moll, dim, sus2, sus4, aug, maj7, 7, m7 – reine Stimmung), Shaper, Saturator, Bitmangler, Sample-Rate-Reduktion, Noise, LPF, HPF
+- Quantisierung: chromatisch + mikrotonal (7/9/12/15/17-EDO), Portamento
+- **MOD-Schalter an:** Stimme wird stumm und zur Modulationsquelle (LFO-/Hüllkurven-/Zufalls-Modi) in der Mod-Matrix
+- **2 Effektplätze pro Stimme** (Stereo): Delay, Reverb, Chorus, Phaser, Filter, Distortion …
+- Global, **Stereo L/R getrennt** (rechte Seite per Kippschalter an links koppelbar): BITE, RESO, CUTOFF, CTL1, CTL2, MIX
+- Signalweg: Stimmen → **Röhre (Stereo)** → **Multimode-Filter LP/BP/HP (Stereo)** → **FX (Stereo)** → Out
+- Routing-Schalter: **Stereo / Dual Mono / Kette L→R**
+- **Bauteil-Karten** (virtuell) färben Filter-Resonanz und BITE: Diode, Kondensator, LED, LDR, Widerstand
+- **Sequencer pro Stimme** (bis 128 Schritte, eigene Länge je Stimme), Sync an Host-Clock oder frei
+- Reiche **Mod-Matrix**: Quellen 2 LFOs (+S&H/S&G), Touch-Hüllkurven, Stimmen im MOD-Modus, Velocity, Aftertouch, Modwheel
+- Ausgänge: Stereo-Mix + **8 Einzelausgänge**
+
+## Spielen
+- **Touch-Plates** mit der Maus: Klickhöhe = Druck
+- Zwei Modi (umschaltbar):
+  - **Taste = Stimme** (Standard): 8 Tasten ab **C3** lösen Stimme 1–8 aus, Velocity/Aftertouch = Druck, Tonhöhe vom TUNE-Regler
+  - **Taste = Tonhöhe**: 8 Mono-Synths, normales Spielen
+- Funktioniert mit Keyboard und Pad-Controllern
+
+## Klangcharakter (aus Referenzaufnahmen)
+- Grundtöne tief, ca. 45–110 Hz
+- Starke ungerade Obertöne (3., 5.) → Röhre warm-sättigend, nicht harsch
+- Sehr breites Stereo (Effekte pro Stimme)
+- Grundsound eher dunkel; Biss erst über BITE/FX
+
+## GUI (nach den Herstellerfotos)
+- Spiegelsymmetrisch: links Stimmen I–IV, rechts V–VIII, Mitte Röhrenfenster mit 2 glühenden Röhren
+- Pro Stimme von unten nach oben: Touch-Plate-Paar (gebürsteter Stahl, orange leuchtendes Lochgitter dazwischen), SEL/DRONE + kleiner ENV-Regler, TUNE/WAV/CTL1/CTL2, Zeile AMP-Fader · LED · PAN · MOD-Kippschalter
+- Mitte unten: gelbes OLED-Display (Ruhebild = eigenes Symbol, z. B. stilisierte Biene), 2 Encoder, Tasten FX/SEQ, BACK/MULT, OPT/CFG
+- **Patchbuchsen oben als Optik behalten** (2 Reihen pro Stimme + Filter LP/BP/HP + Bauteil-Steckplätze). Klick auf Buchse öffnet den passenden Eintrag der Mod-Matrix.
+- Material: graues mattes Pulver-Panel, schwarze Regler mit weißem Strich, Bambus-Seitenteile
+- Kippschalter fotorealistisch (Maßstab SOLARIUM-23A)
+- Eigenes Branding – kein Neutral-Labs-Name/-Logo
+- Panel wird durch die Buchsen hoch → beim ersten Start klein genug öffnen
+
+## Referenzen (nicht im Repo, fremdes Material)
+- Herstellerseite: https://neutral-labs.com/queen-elmyra (Fotos: queen-frontal2.jpg, queen-closeup.jpg, queen-top.jpg …)
+- Elmyra-2-Manual v2.2 (MOD-Programme, Filtertypen, Codes)
+- Fotos und Audio-Referenzen ggf. im neuen Chat erneut anhängen
+
+## Nächster Schritt
+DSP-Grundgerüst (8 Stimmen, Oszillatoren, Röhre, Filter, FX-Slots) + Linux-Build, dann GUI.
