@@ -982,7 +982,7 @@ void Panel::build()
         const int b = v * VSTRIDE;
         place(add<Fader>(*this, V1_AMP + b), {lx - 18.0f, 440.0f}, 26.0f, 90.0f);
         place(add<Led>([this, v] { return proc.voice[v].load(); }), {lx + 12.0f, 912.0f}, 34.0f, 34.0f);
-        place(add<Toggle>(*this, V1_MOD + b), {cx + 55.0f, 412.0f}, 26.0f, 42.0f);
+        place(add<Toggle>(*this, V1_MOD + b), {cx + 55.0f, 410.0f}, 26.0f, 40.0f);
         place(add<Knob>(*this, V1_PAN + b), {cx + 30.0f, 462.0f}, 30.0f, 30.0f);
         for (int j = 0; j < 4; j++)
             place(add<Knob>(*this, VKNOB_P[j] + b), {lx, KROW0 + (float)j * KROWD}, 60.0f, 60.0f);
@@ -1089,7 +1089,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     for (int v = 0; v < NV; v++) {
         const float cx = vx(v), lx = cx - 40.0f;
         L("AMP", lx - 18.0f, 497.0f, 10.0f);
-        L("MOD", cx + 55.0f, 437.0f, 10.0f);
+        L("MOD", cx + 55.0f, 446.0f, 10.0f);
         L("PAN", cx + 30.0f, 486.0f, 10.0f);
         line({lx, 506.0f}, {lx, KROW0 - 32.0f});
         for (int j = 0; j < 4; j++) {
