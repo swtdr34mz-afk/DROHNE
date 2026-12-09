@@ -4,6 +4,7 @@
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
+#include "ui/Art.h"
 
 using namespace drui;
 using namespace dro;
@@ -14,6 +15,8 @@ namespace
 constexpr double SHOW_FOR = 1.6;                 /* a touched control's value on the display: seconds */
 constexpr double SAVER_AFTER = 25.0;             /* the screensaver: after so long untouched */
 constexpr float LS = 11.0f;                      /* the legends' size */
+constexpr float ART = 2.0f;                      /* the materials' pixels per unit (MF FRANZBAER's Art) */
+const juce::Colour CYAN_LED{0xff2fe3ff};
 
 /* where things are (the panel's units) */
 const float LEFT[4] = {175.0f, 355.0f, 535.0f, 715.0f}, RIGHT[4] = {1085.0f, 1265.0f, 1445.0f, 1625.0f};
@@ -47,26 +50,37 @@ static bool hostMenu(juce::Component &c, const juce::MouseEvent &e, juce::Ranged
 class Knob : public juce::Component, public Panel::Live
 {
 public:
-    Knob(Panel &p, int prm) : panel(p), index(prm), prmp(p.param(prm)) {}
+    Knob(Panel &p, int prm, float diameter) : panel(p), index(prm), prmp(p.param(prm)), d(diameter) {}
+    /* (MF FRANZBAER's knob: lit by the lamp where it sits, each its own black, its gloss over the painted line) */
     void paint(juce::Graphics &g) override
     {
-        float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
-        auto r = getLocalBounds().toFloat();
-        const int seed = getX() * 31 + getY() * 17;
-        if (body.isNull() || sc != bodyScale) {
-            bodyScale = sc;
-            body = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil(r.getWidth() * sc)), juce::jmax(1, (int)std::ceil(r.getHeight() * sc)), true);
-            juce::Graphics bg(body);
-            bg.addTransform(juce::AffineTransform::scale(sc));
-            float fx = 0.5f, fy = 0.5f;
-            if (auto *pa = getParentComponent()) {
-                fx = (float)getBounds().getCentreX() / (float)juce::jmax(1, pa->getWidth());
-                fy = (float)getBounds().getCentreY() / (float)juce::jmax(1, pa->getHeight());
-            }
-            drawKnob(bg, r, seed, fx, fy);
+        const auto c = getBounds().toFloat().getCentre();
+        const auto variant = (juce::uint32)(getX() * 131 + getY() * 7919);
+        auto imgs = fb_art::knob(d, c, variant, ART);
+        const float size = imgs.size;
+        juce::Rectangle<float> r(((float)getWidth() - size) * 0.5f, ((float)getHeight() - size) * 0.5f, size, size);
+        g.setOpacity(1.0f);
+        g.drawImage(imgs.body, r, juce::RectanglePlacement::stretchToFit);
+        const float a = -0.75f * juce::MathConstants<float>::pi + 1.5f * juce::MathConstants<float>::pi * juce::jlimit(0.0f, 1.0f, shown);
+        const float R = d * 0.5f, cx = r.getCentreX(), cy = r.getCentreY(), sx = std::sin(a), sy = -std::cos(a);
+        const float wear = (float)((variant >> 7) & 255) / 255.0f, w = d * 0.075f;
+        g.setColour(juce::Colour(0x60000000));
+        g.drawLine(cx + sx * R * 0.16f, cy + sy * R * 0.16f + 0.5f, cx + sx * R * 0.8f, cy + sy * R * 0.8f + 0.5f, w + 0.8f);
+        const auto paint = juce::Colour(0xfff6f5f0).interpolatedWith(juce::Colour(0xffe4ddcc), wear * 0.7f);
+        juce::Path ptr;
+        ptr.startNewSubPath(cx + sx * R * 0.16f, cy + sy * R * 0.16f);
+        ptr.lineTo(cx + sx * R * 0.71f, cy + sy * R * 0.71f);
+        g.setColour(paint.withAlpha(0.94f));
+        g.strokePath(ptr, juce::PathStrokeType(w, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        g.setColour(paint.withMultipliedBrightness(0.62f).withAlpha(0.85f - 0.4f * wear));
+        g.drawLine(cx + sx * R * 0.71f, cy + sy * R * 0.71f, cx + sx * R * 0.8f, cy + sy * R * 0.8f, w * 0.9f);
+        if (wear > 0.55f) {
+            g.setColour(juce::Colour(0xff161616));
+            const float t = 0.4f + 0.25f * wear;
+            g.fillEllipse(cx + sx * R * t - w * 0.3f, cy + sy * R * t - w * 0.3f, w * 0.6f, w * 0.6f);
         }
-        g.drawImage(body, r, juce::RectanglePlacement::stretchToFit);
-        drawKnobPointer(g, r, shown, seed);
+        g.setOpacity(1.0f);
+        g.drawImage(imgs.gloss, r, juce::RectanglePlacement::stretchToFit);
     }
     void poll() override
     {
@@ -120,16 +134,16 @@ public:
         prmp->setValueNotifyingHost(prmp->getDefaultValue());
         prmp->endChangeGesture();
     }
-    bool hitTest(int x, int y) override { return getLocalBounds().toFloat().getCentre().getDistanceFrom({(float)x, (float)y}) < (float)getWidth() * 0.45f; }
+    bool hitTest(int x, int y) override { return getLocalBounds().toFloat().getCentre().getDistanceFrom({(float)x, (float)y}) < d * 0.6f; }
     swtd::Found tip() { swtd::Found f; f.param = prmp; return f; }
 
 private:
     Panel &panel;
     int index;
     juce::RangedAudioParameter *prmp;
-    float shown = -1.0f, startY = 0.0f, startV = 0.0f, bodyScale = 0.0f;
+    float d;
+    float shown = -1.0f, startY = 0.0f, startV = 0.0f;
     bool right = false;
-    juce::Image body;
 };
 
 /* ------------------------------------------------------------------------------ a toggle --- */
@@ -170,7 +184,20 @@ class Fader : public juce::Component, public Panel::Live
 {
 public:
     Fader(Panel &p, int prm) : panel(p), index(prm), prmp(p.param(prm)) {}
-    void paint(juce::Graphics &g) override { drawFader(g, getLocalBounds().toFloat().reduced(2.0f, 4.0f), shown, getX() * 7 + getY()); }
+    void paint(juce::Graphics &g) override
+    {
+        auto r = getLocalBounds().toFloat();
+        const float top = 10.0f, travel = r.getHeight() - 20.0f, cx = r.getCentreX();
+        auto slot = juce::Rectangle<float>(4.0f, travel + 8.0f).withCentre({cx, top + travel * 0.5f});
+        g.setColour(juce::Colour(0x70ffffff));
+        g.fillRoundedRectangle(slot.translated(0.0f, 1.0f), 2.0f);
+        g.setColour(juce::Colour(0xff060606));
+        g.fillRoundedRectangle(slot, 2.0f);
+        const float cy = top + (1.0f - juce::jlimit(0.0f, 1.0f, shown)) * travel;
+        auto img = fb_art::faderCap(getBounds().toFloat().getCentre(), (juce::uint32)(getX() * 31 + getY()), ART);
+        g.setOpacity(1.0f);
+        g.drawImage(img, juce::Rectangle<float>(26.0f, 20.0f).withCentre({cx, cy}), juce::RectanglePlacement::stretchToFit);
+    }
     void poll() override
     {
         float v = prmp ? prmp->getValue() : 0.0f;
@@ -234,8 +261,12 @@ public:
     }
     void paint(juce::Graphics &g) override
     {
-        auto c = getLocalBounds().toFloat().getCentre();
-        drawPushButton(g, c, (float)getWidth() * 0.19f, on, down, getX() * 13 + getY() * 3);
+        auto c = getLocalBounds().toFloat().getCentre().translated(6.0f, 0.0f);
+        const float capD = 20.0f, size = capD + 18.0f;
+        auto img = fb_art::buttonCap(capD, getPosition().toFloat() + c, (juce::uint32)(getX() * 13 + getY() * 3), ART);
+        g.setOpacity(1.0f);
+        g.drawImage(img, juce::Rectangle<float>(size, size).withCentre(c.translated(0.0f, down ? 0.7f : 0.0f)), juce::RectanglePlacement::stretchToFit);
+        fb_art::led(g, c.translated(-21.0f, 0.0f), 3.6f, on ? 1.0f : 0.0f, CYAN_LED);
     }
     void poll() override
     {
@@ -397,7 +428,7 @@ class Led : public juce::Component, public Panel::Live
 {
 public:
     explicit Led(std::function<float()> l) : level(std::move(l)) { setInterceptsMouseClicks(false, false); }
-    void paint(juce::Graphics &g) override { drawLed(g, getLocalBounds().toFloat().getCentre(), 6.0f, shown); }
+    void paint(juce::Graphics &g) override { fb_art::led(g, getLocalBounds().toFloat().getCentre(), 3.4f, shown, CYAN_LED); }
     void poll() override
     {
         float v = std::round(juce::jlimit(0.0f, 1.0f, level()) * 16.0f) / 16.0f;
@@ -417,7 +448,7 @@ class Jack : public juce::Component
 {
 public:
     Jack(Panel &p, int k, int v) : panel(p), kind(k), voice(v) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
-    void paint(juce::Graphics &g) override { drawJack(g, getLocalBounds().toFloat().getCentre(), 7.2f, getX() * 7 + getY() * 11); }
+    void paint(juce::Graphics &g) override { fb_art::jack(g, getLocalBounds().toFloat().getCentre(), 7.0f, (juce::uint32)(getX() * 7 + getY() * 11)); }
     void mouseDown(const juce::MouseEvent &e) override
     {
         if (!e.mods.isPopupMenu())
@@ -1039,22 +1070,22 @@ void Panel::build()
     for (int side = 0; side < 2; side++)
         for (int i = 0; i < 6; i++) {
             const float x = chainX(side, i);
-            place(add<Knob>(*this, CHAIN_P[i] + side * SIDE), {x, CHAIN_Y}, 66.0f, 66.0f);
+            place(add<Knob>(*this, CHAIN_P[i] + side * SIDE, 52.0f), {x, CHAIN_Y}, 88.0f, 88.0f);
             place(add<Jack>(*this, i < 3 ? (i == 0 ? J_BITE : J_VCF) : J_FX, 0), {x, 236.0f}, 22.0f, 22.0f);
             if (side == 1)
-                place(add<Toggle>(*this, LINK), {x - 32.0f, 238.0f}, 26.0f, 42.0f);
+                place(add<Toggle>(*this, LINK), {x - 32.0f, 238.0f}, 30.0f, 48.0f);
         }
-    place(add<Knob>(*this, VOLUME), {900.0f, 252.0f}, 60.0f, 60.0f);
+    place(add<Knob>(*this, VOLUME, 48.0f), {900.0f, 252.0f}, 84.0f, 84.0f);
     /* the voices */
     for (int v = 0; v < NV; v++) {
         const float cx = vx(v), lx = cx - 40.0f;
         const int b = v * VSTRIDE;
         place(add<Fader>(*this, V1_AMP + b), {lx - 18.0f, 440.0f}, 26.0f, 90.0f);
         place(add<Led>([this, v] { return proc.voice[v].load(); }), {lx + 12.0f, 912.0f}, 34.0f, 34.0f);
-        place(add<Toggle>(*this, V1_MOD + b), {cx + 55.0f, 410.0f}, 26.0f, 40.0f);
-        place(add<Knob>(*this, V1_PAN + b), {cx + 18.0f, 466.0f}, 30.0f, 30.0f);
+        place(add<Toggle>(*this, V1_MOD + b), {cx + 55.0f, 407.0f}, 34.0f, 54.0f);
+        place(add<Knob>(*this, V1_PAN + b, 24.0f), {cx + 18.0f, 466.0f}, 58.0f, 58.0f);
         for (int j = 0; j < 4; j++)
-            place(add<Knob>(*this, VKNOB_P[j] + b), {lx, KROW0 + (float)j * KROWD}, 60.0f, 60.0f);
+            place(add<Knob>(*this, VKNOB_P[j] + b, 48.0f), {lx, KROW0 + (float)j * KROWD}, 84.0f, 84.0f);
         auto *drone = add<Push>([this, v] {
             if (auto *p = param(V1_DRONE + v * VSTRIDE)) {
                 p->beginChangeGesture();
@@ -1064,8 +1095,8 @@ void Panel::build()
             touch(V1_DRONE + v * VSTRIDE);
         }, [this, v] { return proc.apvts.getRawParameterValue(PARAMS[V1_DRONE + v * VSTRIDE].id)->load() >= 0.5f; }, "SEL/DRONE",
                                 param(V1_DRONE + b));
-        place(drone, {lx + (v >= 4 ? 8.0f : 0.0f), 946.0f}, 46.0f, 46.0f);
-        place(add<Knob>(*this, V1_ENV + b), {cx + 40.0f, 946.0f}, 30.0f, 30.0f);
+        place(drone, {lx - 6.0f + (v >= 4 ? 8.0f : 0.0f), 946.0f}, 58.0f, 42.0f);
+        place(add<Knob>(*this, V1_ENV + b, 24.0f), {cx + 40.0f, 946.0f}, 58.0f, 58.0f);
         place(add<Plates>(*this, v), {cx - 5.0f, PLATE_Y}, 100.0f, 56.0f);
     }
     /* the bus into the tubes, the tubes' light */
@@ -1092,21 +1123,39 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     drawCheek(g, R((float)W - CH, 0.0f, CH, (float)H), false);
     /* the body: steel panels, each its own grain, seams and a rubber strip between */
     const float x0 = CH, x1 = (float)W - CH;
-    drawPanelFace(g, R(x0, 0.0f, x1 - x0, 205.0f), sc, 0);
-    drawPanelFace(g, R(x0, 205.0f, x1 - x0, 155.0f), sc, 0);
-    drawPanelFace(g, R(x0, 360.0f, 790.0f - x0, (float)H - 360.0f), sc, 1);
-    drawPanelFace(g, R(1010.0f, 360.0f, x1 - 1010.0f, (float)H - 360.0f), sc, 1);
-    drawPanelFace(g, R(790.0f, 360.0f, 220.0f, (float)H - 360.0f), sc, 0);
+    {   /* the body: ground stainless panels, lit pixel by pixel by the lamp (MF FRANZBAER's metal), each its own grain;
+           polished where hands go (the chain's knobs, the tunings, the plates), fingerprints there */
+        const R panels[5] = {R(x0, 0.0f, x1 - x0, 205.0f), R(x0, 205.0f, x1 - x0, 155.0f), R(x0, 360.0f, 790.0f - x0, (float)H - 360.0f),
+                             R(790.0f, 360.0f, 220.0f, (float)H - 360.0f), R(1010.0f, 360.0f, x1 - 1010.0f, (float)H - 360.0f)};
+        for (int i = 0; i < 5; i++) {
+            auto pr = panels[i];
+            if (metal[i].isNull()) {
+                auto loc = [&](float x, float y) { return Point<float>(x - pr.getX(), y - pr.getY()); };
+                std::vector<R> wear;
+                std::vector<fb_art::Print> prints;
+                if (i == 1)
+                    wear = {R(loc(80.0f, 270.0f), loc(760.0f, 320.0f)), R(loc(1050.0f, 270.0f), loc(1720.0f, 320.0f))};
+                if (i == 2 || i == 4) {
+                    wear = {R(loc(pr.getX() + 30.0f, 830.0f), loc(pr.getRight() - 30.0f, 880.0f)), R(loc(pr.getX() + 40.0f, 1030.0f), loc(pr.getRight() - 40.0f, 1075.0f))};
+                    prints = {{loc(pr.getX() + 140.0f, 1000.0f), 9.0f, 0.5f, (juce::uint32)(11 + i)}, {loc(pr.getX() + 470.0f, 700.0f), 8.5f, -0.4f, (juce::uint32)(21 + i)},
+                              {loc(pr.getX() + 620.0f, 1010.0f), 9.0f, 1.1f, (juce::uint32)(31 + i)}};
+                }
+                if (i == 3)
+                    prints = {{loc(900.0f, 990.0f), 8.5f, 0.3f, 41}};
+                metal[i] = fb_art::groundMetal((int)pr.getWidth(), (int)pr.getHeight(), ART, Colour(0xffacb2b9), 0x7A2Bu + (juce::uint32)i * 977u,
+                                               pr.getX(), pr.getY(), wear, prints);
+            }
+            g.setOpacity(1.0f);
+            g.drawImage(metal[i], pr, RectanglePlacement::stretchToFit);
+            fb_art::scratches(g, pr, 0x5C5Cu + (juce::uint32)i, Colour(0x50ffffff), Colour(0x30000000));
+        }
+    }
     drawSeam(g, {x0, 205.0f}, {x1, 205.0f});
     drawSeam(g, {790.0f, 360.0f}, {790.0f, (float)H});
     drawSeam(g, {1010.0f, 360.0f}, {1010.0f, (float)H});
     drawTrim(g, R(x0, 355.0f, x1 - x0, 9.0f));
-    /* a few years of use, round the knobs played most; never under the window or the display */
-    drawWear(g, R(x0, 0.0f, x1 - x0, (float)H), 1.0f / sc,
-             {Point<float>(chainX(0, 2), CHAIN_Y), Point<float>(vx(0) - 40.0f, KROW0 + 3.0f * KROWD), Point<float>(vx(5) - 40.0f, KROW0 + 2.0f * KROWD)},
-             {WINDOW.expanded(14.0f), OLED.expanded(4.0f)});
     for (auto p : {Point<float>(x0 + 14.0f, 14.0f), Point<float>(x1 - 14.0f, 14.0f), Point<float>(x0 + 14.0f, (float)H - 14.0f), Point<float>(x1 - 14.0f, (float)H - 14.0f)})
-        drawScrew(g, p, 5.0f);
+        fb_art::screw(g, p, 5.0f, (juce::uint32)(p.x + p.y), false);
 
     auto L = [&](const String &t, float x, float y, float size = LS) { drawLegend(g, t, R(160.0f, 16.0f).withCentre({x, y}), size); };
     int tapes = 0;
@@ -1161,7 +1210,7 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     for (int v = 0; v < NV; v++) {
         const float cx = vx(v), lx = cx - 40.0f;
         L("AMP", lx - 18.0f, 497.0f, 10.0f);
-        L("MOD", cx + 55.0f, 446.0f, 10.0f);
+        L("MOD", cx + 55.0f, 450.0f, 10.0f);
         L("PAN", cx + 18.0f, 490.0f, 10.0f);
         line({lx, 506.0f}, {lx, KROW0 - 32.0f});
         for (int j = 0; j < 4; j++) {
@@ -1210,13 +1259,6 @@ void Panel::paintBackground(juce::Graphics &g, float sc)
     B("BACK/MULT", 900.0f, 991.0f, 6.5f);
     B("OPT/CFG", 968.0f, 991.0f, 6.5f);
     drawTag(g, R(1580.0f, 1150.0f, 120.0f, 22.0f), col::legend);
-    /* the studio lamp, mirrored across the steel's grain */
-    float d = jmin(sc, 2.0f);
-    if (sheen.isNull() || std::fabs(d - sheenDensity) > 0.01f) {
-        sheenDensity = d;
-        sheen = makeSheen(W, H, d);
-    }
-    g.drawImage(sheen, R(x0, 0.0f, x1 - x0, (float)H), RectanglePlacement::stretchToFit);
 }
 
 void Panel::paint(juce::Graphics &g)

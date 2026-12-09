@@ -55,8 +55,7 @@ private:
     void timerCallback() override;
     void build();
     void paintBackground(juce::Graphics &, float sc);
-    juce::Image sheen;
-    float sheenDensity = 0.0f;
+    juce::Image metal[5];                    /* (the steel panels, lit once by the lamp: MF FRANZBAER's ground metal) */
     drui::Look look;
     std::vector<std::unique_ptr<juce::Component>> parts;
     std::vector<Live *> live;

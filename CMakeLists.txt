@@ -70,6 +70,7 @@ target_sources(Drohne PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/ui/Look.cpp
+    src/ui/Art.cpp
     dsp/engine.cpp
     dsp/fx.cpp
     dsp/params.cpp
@@ -98,7 +99,7 @@ option(DROHNE_SNAPSHOT "build DrohneShot, the editor's picture" OFF)
 if(DROHNE_SNAPSHOT)
     juce_add_console_app(DrohneShot PRODUCT_NAME "DrohneShot")
     target_sources(DrohneShot PRIVATE tools/snapshot.cpp swtd-remote/SwtdRemote.cpp src/PluginProcessor.cpp src/PluginEditor.cpp
-        src/ui/Look.cpp dsp/engine.cpp dsp/fx.cpp dsp/params.cpp dsp/presets.cpp)
+        src/ui/Look.cpp src/ui/Art.cpp dsp/engine.cpp dsp/fx.cpp dsp/params.cpp dsp/presets.cpp)
     target_include_directories(DrohneShot PRIVATE dsp src swtd-remote src/ui)
     target_compile_definitions(DrohneShot PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_STANDALONE_APPLICATION=1
         JucePlugin_Build_Standalone=0)
