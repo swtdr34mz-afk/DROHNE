@@ -66,7 +66,9 @@ juce_add_binary_data(DroData SOURCES
     res/swtdr34mz-tag.png
     res/panel.jpg
     res/tubeglow.png
-    res/meshglow.png)
+    res/meshglow.png
+    res/btn_on.png
+    res/btn_off.png)
 
 target_sources(Drohne PRIVATE
     swtd-remote/SwtdRemote.cpp

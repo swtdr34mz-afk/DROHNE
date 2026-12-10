@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- MOD and LINK are black buttons like SEL/DRONE now: lit, cyan glows out from under them
 
 ## 0.1.1
 - Manual: the whole panel explained, the sequencer's recording step by step (the ? button opens it)
