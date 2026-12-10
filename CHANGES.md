@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.1
 - Manual: the whole panel explained, the sequencer's recording step by step (the ? button opens it)
 - Tooltips from the manual for every control
 
