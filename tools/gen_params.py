@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+# Copyright (C) 2026 swtdr34mz (DROHNE)
+"""Writes dsp/params_list.inc: DROHNE's parameters, one line each, in their permanent order.
+
+    python3 tools/gen_params.py
+
+The order is the VST's parameter order and ids: never reorder, only append at the end.
+Each line: P(ENUM, "id", "LONG NAME", "Short name", kind, choices, default)
+  kind: K_CONT (0..1), K_BIP (0..1, centre 0.5), K_SW (0/1), K_CH (0..n-1 of the named choice list)
+"""
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+rows = []
+
+
+def P(enum, pid, name, short, kind="K_CONT", ch="0", default=0.0):
+    assert len(short) <= 12, short
+    rows.append((enum, pid, name, short, kind, ch, repr(float(default))))
+
+
+P("VOLUME", "volume", "MASTER VOLUME", "Volume", default=0.7)
+
+# the eight voices: three oscillators each (MODE), a touch envelope (ENV), DRONE holds it open, MOD turns the voice
+# into a modulation source; two effect slots of its own
+TUNE = [0.30, 0.37, 0.42, 0.47, 0.33, 0.40, 0.45, 0.52]
+PAN = [0.12, 0.88, 0.28, 0.72, 0.20, 0.80, 0.38, 0.62]
+for v in range(1, 9):
+    p, n, s = "V%d_" % v, "v%d_" % v, "VOICE %d " % v
+    P(p + "TUNE", n + "tune", s + "TUNE", "V%d Tune" % v, default=TUNE[v - 1])
+    P(p + "WAV", n + "wav", s + "WAV", "V%d Wav" % v, default=0.25)
+    P(p + "CTL1", n + "ctl1", s + "CTL1", "V%d Ctl1" % v, default=0.3)
+    P(p + "CTL2", n + "ctl2", s + "CTL2", "V%d Ctl2" % v, default=0.4)
+    P(p + "AMP", n + "amp", s + "AMP", "V%d Amp" % v, default=0.7)
+    P(p + "PAN", n + "pan", s + "PAN", "V%d Pan" % v, "K_BIP", default=PAN[v - 1])
+    P(p + "ENV", n + "env", s + "ENV", "V%d Env" % v, default=0.7)
+    P(p + "DRONE", n + "drone", s + "DRONE", "V%d Drone" % v, "K_SW", default=0)
+    P(p + "MOD", n + "mod", s + "MOD", "V%d Mod" % v, "K_SW", default=0)
+    P(p + "MODE", n + "mode", s + "MODE", "V%d Mode" % v, "K_CH", "CH_MODE", default=0)
+    P(p + "MSHP", n + "mshp", s + "MOD SHAPE", "V%d ModShp" % v, "K_CH", "CH_MSHP", default=0)
+    P(p + "FX1", n + "fx1", s + "EFFECT 1", "V%d Fx 1" % v, "K_CH", "CH_VFX", default=0)
+    P(p + "FX2", n + "fx2", s + "EFFECT 2", "V%d Fx 2" % v, "K_CH", "CH_VFX", default=0)
+    P(p + "FXAMT", n + "fxamt", s + "EFFECT AMOUNT", "V%d Fx Amt" % v, default=0.5)
+    P(p + "FXMIX", n + "fxmix", s + "EFFECT MIX", "V%d Fx Mix" % v, default=0.3)
+
+# the stereo tube (BITE), the analog filter (VCF), the effects (FX): a left and a right side
+for side, nm in (("L", "LEFT"), ("R", "RIGHT")):
+    p, n = side + "_", side.lower() + "_"
+    P(p + "BITE", n + "bite", nm + " BITE", side + " Bite", default=0.32)
+    P(p + "RESO", n + "reso", nm + " RESO", side + " Reso", default=0.2)
+    P(p + "CUT", n + "cut", nm + " CUTOFF", side + " Cutoff", default=0.68)
+    P(p + "CTL1", n + "ctl1", nm + " FX CTL1", side + " Fx Ctl1", default=0.5)
+    P(p + "CTL2", n + "ctl2", nm + " FX CTL2", side + " Fx Ctl2", default=0.5)
+    P(p + "MIX", n + "mix", nm + " FX MIX", side + " Fx Mix", default=0.35)
+    P(p + "FX", n + "fx", nm + " EFFECT", side + " Effect", "K_CH", "CH_FX", default=2)
+P("LINK", "link", "LINK RIGHT TO LEFT", "Link", "K_SW", default=1)
+P("FTYPE", "ftype", "FILTER TYPE", "Filter Type", "K_CH", "CH_FTYPE", default=0)
+P("CARD", "card", "FILTER CARD", "Card", "K_CH", "CH_CARD", default=0)
+P("ROUTE", "route", "ROUTING", "Routing", "K_CH", "CH_ROUTE", default=0)
+
+# playing
+P("QUANT", "quant", "QUANTISE", "Quantise", "K_CH", "CH_QUANT", default=1)
+P("KEYS", "keys", "KEYS", "Keys", "K_CH", "CH_KEYS", default=0)
+P("GLIDE", "glide", "GLIDE", "Glide", default=0.0)
+P("BEND", "bend", "BEND RANGE", "Bend Range", "K_CH", "CH_BEND", default=2)
+
+# two LFOs
+for l in ("1", "2"):
+    P("LFO%s_RATE" % l, "lfo%s_rate" % l, "LFO %s RATE" % l, "LFO%s Rate" % l, default=0.35)
+    P("LFO%s_SHP" % l, "lfo%s_shp" % l, "LFO %s SHAPE" % l, "LFO%s Shape" % l, "K_CH", "CH_LSHP", default=0 if l == "1" else 4)
+
+# the modulation matrix: eight slots (source -> destination on a voice, all voices or the stereo chain)
+for m in range(1, 9):
+    p, n = "M%d_" % m, "m%d_" % m
+    P(p + "SRC", n + "src", "MOD %d SOURCE" % m, "Mod%d Src" % m, "K_CH", "CH_SRC", default=0)
+    P(p + "DST", n + "dst", "MOD %d DEST" % m, "Mod%d Dest" % m, "K_CH", "CH_DST", default=0)
+    P(p + "VCE", n + "vce", "MOD %d VOICE" % m, "Mod%d Voice" % m, "K_CH", "CH_VCE", default=0)
+    P(p + "AMT", n + "amt", "MOD %d AMOUNT" % m, "Mod%d Amt" % m, "K_BIP", default=0.5)
+
+# appended 10.12.2026: the step sequencer (each voice its own recorded TUNE steps, polymetric) and the LFOs to the clock
+P("SEQ_PLAY", "seq_play", "SEQUENCER PLAY", "Seq Play", "K_SW", default=0)
+P("SEQ_RATE", "seq_rate", "SEQUENCER RATE", "Seq Rate", "K_CH", "CH_SEQRATE", default=2)
+P("LFO1_SYNC", "lfo1_sync", "LFO 1 SYNC", "LFO1 Sync", "K_SW", default=0)
+P("LFO2_SYNC", "lfo2_sync", "LFO 2 SYNC", "LFO2 Sync", "K_SW", default=0)
+
+with open(os.path.join(ROOT, "dsp", "params_list.inc"), "w") as f:
+    f.write("/* generated by tools/gen_params.py: do not edit (the order is permanent; append only) */\n")
+    for r in rows:
+        f.write('P(%s, "%s", "%s", "%s", %s, %s, %sf)\n' % r)
+print(len(rows), "parameters")
