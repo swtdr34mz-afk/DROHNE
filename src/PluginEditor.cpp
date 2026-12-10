@@ -278,23 +278,86 @@ void drawBrushedToggle(juce::Graphics &g, juce::Rectangle<float> r, bool up, flo
     g.fillEllipse(Rectangle<float>(wt * 0.7f, wt * 0.5f).withCentre(along(1.0f - wt * 0.55f / L)));
 }
 
+/* A black push button as SEL/DRONE's: a satin metal bezel, a black domed cap with the lamp's highlight on it; on, a
+ * cyan light glows out from under it (inside this component: r + 10 all round). */
+void drawBlackButton(juce::Graphics &g, juce::Point<float> c, float r, bool on, juce::uint32 seed)
+{
+    using namespace juce;
+    const float j = (float)((seed >> 5) & 255) / 255.0f;
+    if (on) {   /* the glow from under the cap */
+        ColourGradient gl(CYAN_LED.withAlpha(0.0f), c.x, c.y, CYAN_LED.withAlpha(0.0f), c.x + r + 9.5f, c.y, true);
+        gl.addColour(r * 0.85f / (r + 9.5f), CYAN_LED.withAlpha(0.75f));
+        gl.addColour((r + 3.0f) / (r + 9.5f), CYAN_LED.withAlpha(0.32f));
+        g.setGradientFill(gl);
+        g.fillEllipse(Rectangle<float>(2.0f * (r + 9.5f), 2.0f * (r + 9.5f)).withCentre(c.translated(0.0f, 0.8f)));
+    }
+    /* its shadow, the bezel */
+    g.setColour(Colour(on ? 0x30000000 : 0x60000000));
+    g.fillEllipse(Rectangle<float>(2.0f * r + 4.0f, 2.0f * r + 4.0f).withCentre(c.translated(1.2f, 1.8f)));
+    const auto bz = Rectangle<float>(2.0f * r + 3.0f, 2.0f * r + 3.0f).withCentre(c);
+    ColourGradient bg(Colour(0xffc9cccf), bz.getX(), bz.getY(), Colour(0xff2b2d30), bz.getRight(), bz.getBottom(), false);
+    bg.addColour(0.45, Colour(0xff6c7075));
+    g.setGradientFill(bg);
+    g.fillEllipse(bz);
+    if (on) {   /* the light in the gap between bezel and cap */
+        g.setColour(CYAN_LED.interpolatedWith(Colours::white, 0.35f).withAlpha(0.9f));
+        g.drawEllipse(Rectangle<float>(2.0f * r + 0.6f, 2.0f * r + 0.6f).withCentre(c), 1.1f);
+    } else {
+        g.setColour(Colour(0xff0a0b0c));
+        g.drawEllipse(Rectangle<float>(2.0f * r + 0.6f, 2.0f * r + 0.6f).withCentre(c), 0.9f);
+    }
+    /* the cap: black, domed, a hair worn */
+    const auto cap = Rectangle<float>(2.0f * r, 2.0f * r).withCentre(c);
+    ColourGradient cg(Colour(0xff2a2c2f), c.x - r * 0.35f, c.y - r * 0.4f, Colour(0xff030303), c.x + r * 0.7f, c.y + r * 0.8f, true);
+    cg.addColour(0.55, Colour(0xff0d0e0f));
+    g.setGradientFill(cg);
+    g.fillEllipse(cap);
+    {   /* the lamp's highlight: a soft arc up to the left, a small bright spot */
+        Path arc;
+        arc.addCentredArc(c.x, c.y, r * 0.8f, r * 0.8f, 0.0f, -2.2f, -0.45f, true);
+        g.setColour(Colours::white.withAlpha(0.22f + 0.06f * j));
+        g.strokePath(arc, PathStrokeType(r * 0.16f, PathStrokeType::curved, PathStrokeType::rounded));
+        ColourGradient hs(Colours::white.withAlpha(0.35f), c.x - r * 0.4f, c.y - r * 0.45f, Colours::white.withAlpha(0.0f), c.x - r * 0.05f, c.y - r * 0.1f, true);
+        g.setGradientFill(hs);
+        g.fillEllipse(Rectangle<float>(r * 0.9f, r * 0.7f).withCentre({c.x - r * 0.38f, c.y - r * 0.42f}));
+    }
+    if (on) {   /* the cyan light caught low on the dome */
+        ColourGradient rl(CYAN_LED.withAlpha(0.28f), c.x, c.y + r, CYAN_LED.withAlpha(0.0f), c.x, c.y + r * 0.2f, false);
+        g.setGradientFill(rl);
+        g.fillEllipse(cap.reduced(r * 0.08f));
+    }
+}
+
 class Toggle : public juce::Component, public Panel::Live
 {
 public:
     Toggle(Panel &p, int prm) : panel(p), index(prm), prmp(p.param(prm)) {}
-    /* (made once per state and pixel density) */
+    /* (a black button now, SEL/DRONE's own cap taken from the panel's picture; on: its ring lit, cyan glowing out
+       from under it) */
     void paint(juce::Graphics &g) override
     {
-        const float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
-        auto &img = pic[on ? 1 : 0];
-        if (img.isNull() || sc != picScale[on ? 1 : 0]) {
-            picScale[on ? 1 : 0] = sc;
-            img = juce::Image(juce::Image::ARGB, juce::jmax(1, (int)std::ceil((float)getWidth() * sc)), juce::jmax(1, (int)std::ceil((float)getHeight() * sc)), true);
-            juce::Graphics tg(img);
-            tg.addTransform(juce::AffineTransform::scale(sc));
-            drawBrushedToggle(tg, getLocalBounds().toFloat(), on, sc, (juce::uint32)(getX() * 31 + getY() * 7));
+        const auto c = getLocalBounds().toFloat().getCentre();
+        const float r = juce::jmin(getWidth(), getHeight()) * 0.5f - 10.0f;
+        if (on) {
+            juce::ColourGradient gl(CYAN_LED.withAlpha(0.0f), c.x, c.y, CYAN_LED.withAlpha(0.0f), c.x + r + 9.5f, c.y, true);
+            gl.addColour(r * 0.8f / (r + 9.5f), CYAN_LED.withAlpha(0.6f));
+            gl.addColour((r + 3.0f) / (r + 9.5f), CYAN_LED.withAlpha(0.25f));
+            g.setGradientFill(gl);
+            g.fillEllipse(juce::Rectangle<float>(2.0f * (r + 9.5f), 2.0f * (r + 9.5f)).withCentre(c.translated(0.0f, 0.6f)));
         }
-        g.drawImage(img, getLocalBounds().toFloat());
+        auto &img = cap[on ? 1 : 0];
+        if (img.isNull())
+            img = on ? juce::ImageFileFormat::loadFrom(BinaryData::btn_on_png, (size_t)BinaryData::btn_on_pngSize)
+                     : juce::ImageFileFormat::loadFrom(BinaryData::btn_off_png, (size_t)BinaryData::btn_off_pngSize);
+        const float k = r / 10.3f;   /* (the picture's cap: 10.3 px round in its 34) */
+        g.setOpacity(1.0f);
+        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+        g.drawImage(img, juce::Rectangle<float>(34.0f * k, 34.0f * k).withCentre(c));
+    }
+    bool hitTest(int x, int y) override
+    {
+        const float r = juce::jmin(getWidth(), getHeight()) * 0.5f - 6.0f;
+        return getLocalBounds().toFloat().getCentre().getDistanceFrom({(float)x, (float)y}) < r;
     }
     void poll() override
     {
@@ -321,8 +384,7 @@ private:
     int index;
     juce::RangedAudioParameter *prmp;
     bool on = false;
-    juce::Image pic[2];
-    float picScale[2] = {0.0f, 0.0f};
+    juce::Image cap[2];
 };
 
 /* ------------------------------------------------------------------------------- a fader --- */
@@ -1466,14 +1528,14 @@ void Panel::build()
             knob(CHAIN_P[i] + side * SIDE, geo::CHAIN[side * 6 + i]);
             place(add<Jack>(*this, i < 3 ? (i == 0 ? J_BITE : J_VCF) : J_FX, 0), {CJACK_X[side * 6 + i], 192.0f}, 22.0f, 22.0f);
             if (side == 1)
-                place(add<Toggle>(*this, LINK), {LINK_X[i], 186.0f}, 24.0f, 38.0f);
+                place(add<Toggle>(*this, LINK), {LINK_X[i], 187.0f}, 37.0f, 37.0f);
         }
     knob(VOLUME, geo::VOLUME[0]);
     /* the voices */
     for (int v = 0; v < NV; v++) {
         const int b = v * VSTRIDE;
         add<Fader>(*this, V1_AMP + b)->setBounds(R(FADER_X[v] - 16.0f, 329.0f, 32.0f, 86.0f).toNearestInt());
-        place(add<Toggle>(*this, V1_MOD + b), {MOD_X[v], 349.0f}, 32.0f, 48.0f);
+        place(add<Toggle>(*this, V1_MOD + b), {MOD_X[v], 349.0f}, 41.0f, 41.0f);
         knob(V1_PAN + b, geo::PAN[v]);
         for (int j = 0; j < 4; j++)
             knob(VKNOB_P[j] + b, geo::VKNOB[v * 4 + j]);
