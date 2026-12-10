@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.2
 - MOD and LINK are black buttons like SEL/DRONE now: lit, cyan glows out from under them
 
 ## 0.1.1
