@@ -27,7 +27,9 @@ Stand: 9.12.2026 · Grundgerüst auf Branch `grundgeruest` (PR als Entwurf mit L
   Neues Bild: Koordinaten in make_background.py und oben in PluginEditor.cpp neu messen (Raster-Crops), Skript laufen lassen.
   Grenze: Bild ist 1536 px breit → bei Zoom > 100 % / HiDPI weicher als reiner Code.
 - Screenshot: `cmake -B b -DDROHNE_SNAPSHOT=ON && cmake --build b --target DrohneShot && xvfb-run -a b/DrohneShot_artefacts/Release/DrohneShot out.png 1.0 1 [page] [line]`, `ZOOM=n` für eine Sektion, `TUBES=n [TUBESTEP=k]` Röhren-Einzelbilder tubes_<i>.png
-- Offen: Toms Abnahme der Bild-GUI, Manual + Tooltips aus dem Manual, Homepage-Karte, MPC-Skin?
+- 0.1.0 released 10.12.2026 (Homepage-Karte, Discord-Post). Manual: tools/manuals/content.py M['drohne'] im Homepage-Repo, Seite manuals/drohne/.
+  Tooltips per tips.py; Handschlüssel am Ende von TipsText.h. Fenstergröße: src/WindowMath.h + Test.
+- Offen: nichts Dringendes + Tooltips aus dem Manual, Homepage-Karte, MPC-Skin?
 - Sequencer wie Elmyra 2 (10.12.2026): je Stimme aufgenommene TUNE-Schritte (bis 128, polymetrisch), Params SEQ_PLAY/SEQ_RATE angehängt,
   Daten im Projekt-State ("seq"), Prozessor setSeq/getSeq (SpinLock, try-lock im Audio-Thread). Bedienung: FX/SEQ-Seite, Zeile SEQ = Aufnahme
   starten; dann TUNE drehen, FX/SEQ = Schritt (Lampe blinkt), BACK/MULT = speichern; SEQ CLEAR. Abspielen: OPT/CFG > SEQ PLAY.

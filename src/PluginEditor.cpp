@@ -4,6 +4,7 @@
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
+#include "WindowMath.h"
 #include "ui/Art.h"
 #include "ui/PanelGeo.h"
 #include "BinaryData.h"
@@ -1610,14 +1611,13 @@ DrohneEditor::DrohneEditor(DrohneProcessor &p) : AudioProcessorEditor(&p), proc(
     if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
         area = d->userArea;
     const double first = juce::jmin(1.0, 0.7 * area.getWidth() / W, 0.7 * area.getHeight() / H);
-    const double most = juce::jmax(0.4, juce::jmin((area.getWidth() - 40) / W, (area.getHeight() - 90) / H));
-    const double keptScale = (double)proc.uiScale.load();
-    const bool keptSet = proc.uiScaleSet.load();
+    const double last = winsize::last("DROHNE", -1.0);
+    const auto sc = winmath::start(W, H, area.getWidth(), area.getHeight(), proc.uiScaleSet.load(), (double)proc.uiScale.load(), last > 0.0 ? last : first);
+    const double most = sc.most;
     setResizable(true, true);
     setResizeLimits((int)(W * 0.35), (int)(H * 0.35), (int)(W * most), (int)(H * most));
     getConstrainer()->setFixedAspectRatio(W / H);
-    double s = keptSet ? keptScale : winsize::last("DROHNE", first);
-    s = juce::jlimit(0.35, most, s);
+    double s = sc.start;
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
     addAndMakeVisible(help);

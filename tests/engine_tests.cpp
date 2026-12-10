@@ -9,6 +9,7 @@
  *   engine_tests render <program> <seconds> <out.wav>  to listen (all eight voices played from 0.5 s) */
 #include "drohne.h"
 #include "maps.h"
+#include "../src/WindowMath.h"
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -295,6 +296,18 @@ int main(int argc, char **argv)
                 CHECK(map::attack(v[V1_ENV + i * VSTRIDE]) > 0.5f && map::release(v[V1_ENV + i * VSTRIDE]) > 1.5f,
                       "%s: voice %d not a drone's swell (attack %.2f s, release %.2f s)", presetName(pr), i + 1,
                       map::attack(v[V1_ENV + i * VSTRIDE]), map::release(v[V1_ENV + i * VSTRIDE]));
+    }
+
+    /* the window: the first time never over the panel's own size nor about 70 % of the screen; a huge kept size never
+       bigger than the screen */
+    for (auto sz : {std::pair<double, double>{1280, 720}, {1366, 768}, {1920, 1080}, {2560, 1440}, {3840, 2160}}) {
+        auto f = winmath::start(1536, 1024, sz.first, sz.second, false, 0.0, -1.0);
+        CHECK(f.start <= 1.0 + 1e-9 && 1536 * f.start <= 0.7 * sz.first + 1 && 1024 * f.start <= 0.7 * sz.second + 1,
+              "first window too big on %.0fx%.0f (%.2f)", sz.first, sz.second, f.start);
+        auto k = winmath::start(1536, 1024, sz.first, sz.second, true, 5.0, -1.0);
+        CHECK(1536 * k.start <= sz.first && 1024 * k.start <= sz.second, "a kept huge size opens bigger than %.0fx%.0f", sz.first, sz.second);
+        auto l = winmath::start(1536, 1024, sz.first, sz.second, false, 0.0, 9.0);
+        CHECK(1536 * l.start <= sz.first && 1024 * l.start <= sz.second, "a huge last size opens bigger than %.0fx%.0f", sz.first, sz.second);
     }
 
     /* no clicks: a held drone has no short bursts of highs (the guard's gain glides; a step in it was a click) */

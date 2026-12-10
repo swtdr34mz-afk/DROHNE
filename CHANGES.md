@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- Manual: the whole panel explained, the sequencer's recording step by step (the ? button opens it)
+- Tooltips from the manual for every control
 
 ## 0.1.0
 - First version: eight voices, stereo tube, filter with component cards, effects, modulation matrix
