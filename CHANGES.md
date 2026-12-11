@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.3
 - Your own presets can live in folders now: every subfolder of your preset folder (Bass, Pluck, Pads ...) shows up as its own category in the preset menu <!-- no-announce -->
 
 ## 0.1.2
