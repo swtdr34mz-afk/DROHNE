@@ -1685,6 +1685,7 @@ DrohneEditor::DrohneEditor(DrohneProcessor &p) : AudioProcessorEditor(&p), proc(
     double s = sc.start;
     sized = true;
     setSize((int)std::lround(W * s), (int)std::lround(H * s));
+    help.withManual(kManual, juce::String::fromUTF8("DROHNE"));
     addAndMakeVisible(help);
     help.place(107.0f / (float)DrohnePanel::W, 972.0f / (float)DrohnePanel::H, 27.0f / (float)DrohnePanel::W);
     swtd::fitToScreen(*this);
