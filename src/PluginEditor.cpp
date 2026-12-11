@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (DROHNE) */
 #include "PluginEditor.h"
+#include "SwtdPresets.h"
 #include "PanelDialog.h"
 #include "PatchFolderIO.h"
 #include "WindowSize.h"
@@ -1391,8 +1392,10 @@ void Panel::programMenu()
     const int cur = proc.getCurrentProgram();
     for (int i = 0; i < numPresets(); i++)
         fac.addItem(i + 1, presetName(i), true, i == cur);
-    for (int i = numPresets(); i < proc.programCount(); i++)
-        own.addItem(i + 1, proc.getProgramName(i), true, i == cur);
+    swtd::presets::addGrouped(own, proc.userCategories, cur - numPresets(), [&](juce::PopupMenu &t, int u) {
+        int i = numPresets() + u;
+        t.addItem(i + 1, proc.getProgramName(i), true, i == cur);
+    });
     m.addSubMenu("FACTORY", fac);
     m.addSubMenu("YOUR SOUNDS", own, proc.programCount() > numPresets());
     m.addSeparator();
