@@ -516,11 +516,50 @@ public:
         if (hasUnit) *hasUnit = unit;
         return true;
     }
+    /* a note as typed or shown: "C3", "F#2", "Bb1", "A2 +12" (cents after it) - in semitones (C0 = 0); the same
+       reading on both sides, so the plugin's own octave numbering is kept */
+    static bool readNote(const juce::String &text, double &semis)
+    {
+        auto s = text.trim().toUpperCase();
+        if (s.isEmpty()) return false;
+        static const int base[7] = {9, 11, 0, 2, 4, 5, 7};   /* A B C D E F G */
+        auto c = s[0];
+        if (c < 'A' || c > 'G') return false;
+        int n = base[c - 'A'], i = 1;
+        if (i < s.length() && s[i] == '#') { n++; i++; }
+        else if (i < s.length() && s[i] == 'B' && i + 1 < s.length() && (s[i + 1] == '-' || (s[i + 1] >= '0' && s[i + 1] <= '9'))) { n--; i++; }
+        int j = i;
+        if (j < s.length() && s[j] == '-') j++;
+        if (j >= s.length() || s[j] < '0' || s[j] > '9') return false;
+        while (j < s.length() && s[j] >= '0' && s[j] <= '9') j++;
+        int oct = s.substring(i, j).getIntValue();
+        double cents = 0.0;
+        auto rest = s.substring(j).trim();
+        if (rest.isNotEmpty()) {
+            if (!(rest[0] == '+' || rest[0] == '-' || (rest[0] >= '0' && rest[0] <= '9'))) return false;
+            cents = rest.retainCharacters("+-0123456789.").getDoubleValue();
+        }
+        semis = oct * 12.0 + n + cents / 100.0;
+        return true;
+    }
     /* the parameter's 0..1 value for what was typed */
     static bool parse(juce::AudioProcessorParameter &p, const juce::String &typed, float &out)
     {
         auto t = typed.trim();
         if (t.isEmpty()) return false;
+        double wantNote, shownNote;
+        if (readNote(t, wantNote) && readNote(p.getText(0.5f, 64), shownNote)) {   /* a control shown as notes */
+            const int N = 7201;
+            double best = 1e300;
+            for (int k = 0; k < N; k++) {
+                float v = (float)k / (float)(N - 1);
+                double d;
+                if (!readNote(p.getText(v, 64), d)) continue;
+                double e = std::abs(d - wantNote);
+                if (e < best) { best = e; out = v; }
+            }
+            if (best < 1e299) return true;
+        }
         int steps = p.getNumSteps();
         if (steps >= 2 && steps <= 512) {
             bool numeric = false;
