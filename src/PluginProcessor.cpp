@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "SwtdPresets.h"
 #include "PanelDialog.h"
+#include "SwtdFolder.h"
 
 using namespace dro;
 
@@ -84,8 +85,7 @@ void DrohneProcessor::setupRemote()
 /* ----------------------------------------------------------------------------------- programs --- */
 juce::File DrohneProcessor::presetFolder()
 {
-    auto docs = pdlg::docsOrAppData();
-    auto dir = docs.getChildFile("DROHNE").getChildFile("Presets");
+    auto dir = swtd::folder::of("DROHNE").getChildFile("Presets");
     return dir;
 }
 
