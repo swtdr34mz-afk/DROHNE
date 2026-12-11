@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Your own presets can live in folders now: every subfolder of your preset folder (Bass, Pluck, Pads ...) shows up as its own category in the preset menu <!-- no-announce -->
 
 ## 0.1.2
 - MOD and LINK are black buttons like SEL/DRONE now: lit, cyan glows out from under them
