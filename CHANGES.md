@@ -1,7 +1,7 @@
 # Changes
 
 ## Unreleased
-- Mac: the standalone app no longer crashes when you press "Bluetooth MIDI" in the Audio/MIDI settings - macOS now asks once for Bluetooth access and Bluetooth MIDI devices work
+- Mac: the standalone app no longer crashes when you press "Bluetooth MIDI" in the Audio/MIDI settings - macOS now asks once for Bluetooth access and Bluetooth MIDI devices work <!-- no-announce -->
 
 ## 0.1.2
 - MOD and LINK are black buttons like SEL/DRONE now: lit, cyan glows out from under them
