@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.8
 - Fix: typing a note into TUNE (Ctrl/Cmd-click: "C3", "F#2", "Bb1", "A2 +12" with cents) now sets exactly that note - before, some notes landed somewhere else
 - TUNE knobs: hold SHIFT for fine tuning, one cent per pixel - the note stays put while you set the cents; pressing or releasing SHIFT mid-drag no longer makes the knob jump
 
