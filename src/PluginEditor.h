@@ -11,6 +11,7 @@
  * mouse wheel over the display is VALUE, a click on a line a menu of its values. */
 #pragma once
 #include "TipsText.h"
+#include "ManualText.h"
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include "ui/Look.h"
