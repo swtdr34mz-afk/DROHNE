@@ -107,6 +107,7 @@ public:
             return;
         startY = e.position.y;
         startV = prmp->getValue();
+        wasFine = e.mods.isShiftDown();
         prmp->beginChangeGesture();
         panel.touch(index);
     }
@@ -114,8 +115,13 @@ public:
     {
         if (right || e.mods.isPopupMenu() || !prmp)
             return;
+        /* SHIFT: fine - on a TUNE knob one cent a pixel (the semitones stay put); pressing or letting go of SHIFT
+           mid-drag goes on from where the knob is, no jump */
+        const bool fine = e.mods.isShiftDown();
+        if (fine != wasFine) { startY = e.position.y; startV = prmp->getValue(); wasFine = fine; }
+        const bool tune = index >= V1_TUNE && index < V1_TUNE + NV * VSTRIDE && (index - V1_TUNE) % VSTRIDE == 0;
         float dy = startY - e.position.y;
-        prmp->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, startV + dy / (e.mods.isShiftDown() ? 900.0f : 220.0f)));
+        prmp->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, startV + dy / (fine ? (tune ? 7200.0f : 900.0f) : 220.0f)));
         panel.touch(index);
     }
     void mouseUp(const juce::MouseEvent &) override
@@ -153,6 +159,7 @@ private:
     juce::RangedAudioParameter *prmp;
     float d;
     float shown = -1.0f, startY = 0.0f, startV = 0.0f;
+    bool wasFine = false;
     bool right = false;
 };
 

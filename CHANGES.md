@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- TUNE knobs: hold SHIFT for fine tuning, one cent per pixel - the note stays put while you set the cents; pressing or releasing SHIFT mid-drag no longer makes the knob jump
 
 ## 0.1.7
 - Your own files (presets, settings) now live together in one main folder, Documents/swtdr34mz/<plugin>, instead of a folder per plugin directly in Documents. An existing folder moves in by itself on the first start. <!-- no-announce -->
