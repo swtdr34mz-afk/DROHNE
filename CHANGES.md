@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.9
 - HiDPI screens (Cubase on Windows at 150 % or 200 %): the window fits the screen, resize corner included <!-- no-announce -->
 
 ## 0.1.8
