@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- HiDPI screens (Cubase on Windows at 150 % or 200 %): the window fits the screen, resize corner included <!-- no-announce -->
 
 ## 0.1.8
 - Fix: typing a note into TUNE (Ctrl/Cmd-click: "C3", "F#2", "Bb1", "A2 +12" with cents) now sets exactly that note - before, some notes landed somewhere else
