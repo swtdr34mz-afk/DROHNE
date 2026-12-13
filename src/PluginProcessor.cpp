@@ -188,6 +188,9 @@ void DrohneProcessor::prepareToPlay(double sampleRate, int)
 
 void DrohneProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, false))
+        return;
     const bool plate = m.getChannel() == PLATE_CHANNEL;   /* (the touch plates play on their own channel) */
     if (m.isNoteOn())
         engine.noteOn(m.getNoteNumber(), m.getFloatVelocity(), plate);
@@ -383,6 +386,7 @@ void DrohneProcessor::getStateInformation(juce::MemoryBlock &destData)
         }
         state.setProperty("seq", all.joinIntoString(";"), nullptr);
     }
+    midiLearn.save(state, *this);
     if (auto xml = state.createXml())
         copyXmlToBinary(*xml, destData);
 }
@@ -412,6 +416,7 @@ void DrohneProcessor::setStateInformation(const void *data, int sizeInBytes)
             }
             if (state.hasProperty("midimap"))   /* (older projects: the map last used stays) */
                 setMidiMap(state.getProperty("midimap").toString());
+            midiLearn.load(state, *this);
             apvts.replaceState(state);
         }
 }
