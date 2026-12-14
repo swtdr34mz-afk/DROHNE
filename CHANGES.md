@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 0.1.14
 - Mac: the download is back (the previous version was released without it). <!-- no-announce -->
 
 ## 0.1.13
