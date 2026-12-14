@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Mac: the download is back (the previous version was released without it). <!-- no-announce -->
 
 ## 0.1.13
 - Fix: a fast swipe on the phone remote could crash the DAW; a wrong key from one device no longer locks out your phone. <!-- no-announce -->
