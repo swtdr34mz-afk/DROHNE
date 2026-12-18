@@ -1624,12 +1624,17 @@ void Panel::paint(juce::Graphics &g)
 {
     float sc = g.getInternalContext().getPhysicalPixelScaleFactor();
     float full = sharp.full(sc);
+    if (!keptTried) {   /* (a window opened again: the picture the last one drew, if it fits) */
+        keptTried = true;
+        if (keptFace->img.isValid() && std::abs(keptFace->scale - full) < 0.01f) { background = keptFace->img; backgroundScale = full; }
+    }
     if (sharp.remake(background, backgroundScale, full)) {
         backgroundScale = full;
         background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
         juce::Graphics bg(background);
         bg.addTransform(juce::AffineTransform::scale(full));
         paintBackground(bg, full);
+        keptFace->img = background; keptFace->scale = full;
     }
     g.drawImage(background, getLocalBounds().toFloat(), juce::RectanglePlacement::stretchToFit);
     sharp.draw(g, sc, backgroundScale, [this](juce::Graphics &zg, float dd) { paintBackground(zg, dd); });
@@ -1721,4 +1726,14 @@ void DrohneEditor::resized()
     winsize::remember("DROHNE", (double)s);
 }
 
-juce::AudioProcessorEditor *DrohneProcessor::createEditor() { return new DrohneEditor(*this); }
+namespace { struct UiKeep {
+    juce::SharedResourcePointer<swtdkeep::Face> r0;
+    juce::SharedResourcePointer<drui::UiResources> r1;
+};
+
+} // namespace
+
+juce::AudioProcessorEditor *DrohneProcessor::createEditor() {
+    /* the drawn panel (knobs, keys, textures) kept while the plugin is loaded, not only while a window is open:
+       closing and opening the editor draws nothing again (freed with this instance, on the message thread) */
+    if (!uiKeep) uiKeep = std::make_shared<UiKeep>(); return new DrohneEditor(*this); }
