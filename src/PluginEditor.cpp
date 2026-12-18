@@ -1726,4 +1726,14 @@ void DrohneEditor::resized()
     winsize::remember("DROHNE", (double)s);
 }
 
-juce::AudioProcessorEditor *DrohneProcessor::createEditor() { return new DrohneEditor(*this); }
+namespace { struct UiKeep {
+    juce::SharedResourcePointer<swtdkeep::Face> r0;
+    juce::SharedResourcePointer<drui::UiResources> r1;
+};
+
+} // namespace
+
+juce::AudioProcessorEditor *DrohneProcessor::createEditor() {
+    /* the drawn panel (knobs, keys, textures) kept while the plugin is loaded, not only while a window is open:
+       closing and opening the editor draws nothing again (freed with this instance, on the message thread) */
+    if (!uiKeep) uiKeep = std::make_shared<UiKeep>(); return new DrohneEditor(*this); }
