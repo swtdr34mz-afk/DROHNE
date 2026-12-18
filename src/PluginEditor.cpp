@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (DROHNE) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "PanelDialog.h"
@@ -106,7 +107,7 @@ public:
         startY = e.position.y;
         startV = prmp->getValue();
         wasFine = e.mods.isShiftDown();
-        prmp->beginChangeGesture();
+        swtd::gestureBegin(prmp);
         panel.touch(index);
     }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -129,24 +130,23 @@ public:
             return;
         }
         if (prmp)
-            prmp->endChangeGesture();
+            swtd::gestureEnd(prmp);
     }
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         if (!prmp || w.deltaY == 0.0f)
             return;
-        prmp->beginChangeGesture();
         prmp->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, prmp->getValue() + (w.deltaY > 0 ? 0.01f : -0.01f)));
-        prmp->endChangeGesture();
+        swtd::gestureTouch(this, prmp);
         panel.touch(index);
     }
     void mouseDoubleClick(const juce::MouseEvent &e) override
     {
         if (e.mods.isPopupMenu() || !prmp)
             return;
-        prmp->beginChangeGesture();
+        swtd::gestureBegin(prmp);
         prmp->setValueNotifyingHost(prmp->getDefaultValue());
-        prmp->endChangeGesture();
+        swtd::gestureEnd(prmp);
     }
     bool hitTest(int x, int y) override { return getLocalBounds().toFloat().getCentre().getDistanceFrom({(float)x, (float)y}) < d * 0.6f; }
     swtd::Found tip() { swtd::Found f; f.param = prmp; return f; }
@@ -377,9 +377,9 @@ public:
     {
         if (hostMenu(*this, e, prmp) || !prmp)
             return;
-        prmp->beginChangeGesture();
+        swtd::gestureBegin(prmp);
         prmp->setValueNotifyingHost(on ? 0.0f : 1.0f);
-        prmp->endChangeGesture();
+        swtd::gestureEnd(prmp);
         panel.touch(index);
         poll();
     }
@@ -431,7 +431,7 @@ public:
             return;
         startY = e.position.y;
         startV = prmp->getValue();
-        prmp->beginChangeGesture();
+        swtd::gestureBegin(prmp);
         panel.touch(index);
     }
     void mouseDrag(const juce::MouseEvent &e) override
@@ -449,15 +449,15 @@ public:
             return;
         }
         if (prmp)
-            prmp->endChangeGesture();
+            swtd::gestureEnd(prmp);
     }
     void mouseDoubleClick(const juce::MouseEvent &) override
     {
         if (!prmp)
             return;
-        prmp->beginChangeGesture();
+        swtd::gestureBegin(prmp);
         prmp->setValueNotifyingHost(prmp->getDefaultValue());
-        prmp->endChangeGesture();
+        swtd::gestureEnd(prmp);
     }
     swtd::Found tip() { swtd::Found f; f.param = prmp; return f; }
 
@@ -555,7 +555,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         if (w.deltaY != 0.0f)
-            step(w.deltaY > 0 ? 1 : -1);
+            step(swtd::wheelSteps(this, w));
     }
     swtd::Found tip() { swtd::Found f; f.label = label; return f; }
 
@@ -632,7 +632,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         if (w.deltaY != 0.0f)
-            panel.stepProgram(w.deltaY > 0 ? 1 : -1);
+            panel.stepProgram(swtd::wheelSteps(this, w));
     }
     swtd::Found tip() { swtd::Found f; f.label = "PROGRAM"; return f; }
 
@@ -711,9 +711,9 @@ public:
         juce::Component::SafePointer<Card> self(this);
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [self](int r) {
             if (self && r > 0 && self->prmp) {
-                self->prmp->beginChangeGesture();
+                swtd::gestureBegin(self->prmp);
                 self->prmp->setValueNotifyingHost(self->prmp->convertTo0to1((float)(r - 1)));
-                self->prmp->endChangeGesture();
+                swtd::gestureEnd(self->prmp);
                 self->panel.touch(CARD);
             }
         });
@@ -1134,7 +1134,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         if (w.deltaY != 0.0f)
-            panel.valueTurn(w.deltaY > 0 ? 1 : -1);
+            panel.valueTurn(swtd::wheelSteps(this, w));
     }
 
 private:
@@ -1304,9 +1304,9 @@ void Panel::valueTurn(int d)
     const auto &def = PARAMS[p];
     float v = proc.apvts.getRawParameterValue(def.id)->load();
     float nv = def.kind == K_CH || def.kind == K_SW ? juce::jlimit(0.0f, paramMax(p), std::round(v) + (float)d) : juce::jlimit(0.0f, 1.0f, v + 0.01f * (float)d);
-    prm->beginChangeGesture();
+    swtd::gestureBegin(prm);
     prm->setValueNotifyingHost(prm->convertTo0to1(nv));
-    prm->endChangeGesture();
+    swtd::gestureEnd(prm);
 }
 
 void Panel::entryMenu(int line)
@@ -1330,9 +1330,9 @@ void Panel::entryMenu(int line)
     m.showMenuAsync(juce::PopupMenu::Options(), [self, p](int r) {
         if (self && r > 0)
             if (auto *prm = self->param(p)) {
-                prm->beginChangeGesture();
+                swtd::gestureBegin(prm);
                 prm->setValueNotifyingHost(prm->convertTo0to1((float)(r - 1)));
-                prm->endChangeGesture();
+                swtd::gestureEnd(prm);
             }
     });
 }
@@ -1451,9 +1451,9 @@ void Panel::jack(int kind, int voice)
 {
     auto set = [this](int p, float v) {
         if (auto *prm = param(p)) {
-            prm->beginChangeGesture();
+            swtd::gestureBegin(prm);
             prm->setValueNotifyingHost(prm->convertTo0to1(v));
-            prm->endChangeGesture();
+            swtd::gestureEnd(prm);
         }
     };
     auto rawv = [this](int p) { return proc.apvts.getRawParameterValue(PARAMS[p].id)->load(); };
@@ -1550,9 +1550,9 @@ void Panel::build()
         place(add<Led>([this, v] { return proc.voice[v].load(); }), VLED[v], 30.0f, 30.0f);
         auto *drone = add<Push>([this, v] {
             if (auto *p = param(V1_DRONE + v * VSTRIDE)) {
-                p->beginChangeGesture();
+                swtd::gestureBegin(p);
                 p->setValueNotifyingHost(p->getValue() >= 0.5f ? 0.0f : 1.0f);
-                p->endChangeGesture();
+                swtd::gestureEnd(p);
             }
             touch(V1_DRONE + v * VSTRIDE);
         }, [this, v] { return proc.apvts.getRawParameterValue(PARAMS[V1_DRONE + v * VSTRIDE].id)->load() >= 0.5f; }, "SEL/DRONE",
