@@ -3,6 +3,7 @@
 #include "Look.h"
 #include "BinaryData.h"
 #include <map>
+#include "../../common/SwtdPicture.h"
 
 
 namespace drui
@@ -26,7 +27,7 @@ static Store &get()
         store->t[1] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansBold_ttf, BinaryData::FiraSansBold_ttfSize);
         store->t[2] = juce::Typeface::createSystemTypefaceFor(BinaryData::FiraSansExtraBold_ttf, BinaryData::FiraSansExtraBold_ttfSize);
         store->t[3] = juce::Typeface::createSystemTypefaceFor(BinaryData::AnonymousProBold_ttf, BinaryData::AnonymousProBold_ttfSize);
-        store->tag = juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize);
+        store->tag = swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::swtdr34mztag_png, BinaryData::swtdr34mztag_pngSize));
     }
     return *store;
 }
@@ -98,7 +99,7 @@ static juce::Image makeBrush(float sc)
         }
     }
     const float blurY = jlimit(0.5f, 2.0f, 1.2f / jmax(0.5f, sc));   /* (the lines finer at a denser screen) */
-    Image im(Image::ARGB, T, T, true);
+    Image im = swtd::picture(Image::ARGB, T, T, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     for (int y = 0; y < T; y++)
         for (int x = 0; x < T; x++) {
@@ -276,7 +277,7 @@ juce::Image makeSheen(int w, int h, float density)
 {
     using namespace juce;
     const int W = jmax(1, (int)std::ceil((float)w * density)), H = jmax(1, (int)std::ceil((float)h * density));
-    Image im(Image::ARGB, W, H, true);
+    Image im = swtd::picture(Image::ARGB, W, H, true);
     Image::BitmapData bd(im, Image::BitmapData::writeOnly);
     uint32_t seed = 0x9e3779b9u;
     auto rnd = [&seed] {
@@ -487,7 +488,7 @@ juce::Image renderToggle(float sc, int position, int positions, int variant, juc
 {
     const float WU = 40.0f, HU = 54.0f;                  /* the picture, in units; the switch at its centre */
     const int SW = juce::jmax(4, (int)std::ceil(WU * sc)), SH = juce::jmax(4, (int)std::ceil(HU * sc));
-    juce::Image img(juce::Image::ARGB, SW, SH, true);
+    juce::Image img = swtd::picture(juce::Image::ARGB, SW, SH, true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     TgScene s;
     s.nutRot = 0.13f + 0.37f * (float)variant;
@@ -638,7 +639,7 @@ void drawKnob(juce::Graphics &g, juce::Rectangle<float> r, int seed, float fx, f
     const float used = 0.1f + 0.9f * std::pow(rnd.nextFloat(), 1.5f);
     const uint32_t sd = (uint32_t)seed;
     const int teeth = 24;
-    Image im(Image::ARGB, n, n, true);
+    Image im = swtd::picture(Image::ARGB, n, n, true);
     {
         Image::BitmapData bd(im, Image::BitmapData::writeOnly);
         const float px = 2.0f * G.rs / (float)n;

@@ -15,6 +15,7 @@
 #include "PluginProcessor.h"
 #include "SectionZoom.h"
 #include "ui/Look.h"
+#include "../common/SwtdPicture.h"
 
 namespace swtdkeep { struct Face { juce::Image img; float scale = 0; }; }   /* the panel's picture, shared by the windows of this plugin */
 
@@ -96,5 +97,6 @@ private:
     swtd::Tips tips{this, "drohne", kTips};
     swtd::ValueEntry values{this, tips};
     swtd::HelpButton help{"drohne"};
+    swtd::SoftWindow softWindow{*this};          /* Windows: drawn in software (SwtdPicture.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DrohneEditor)
 };
