@@ -11,6 +11,7 @@
 #include "ui/Art.h"
 #include "ui/PanelGeo.h"
 #include "BinaryData.h"
+#include "../common/SwtdPicture.h"
 
 using namespace drui;
 using namespace dro;
@@ -186,7 +187,7 @@ void drawBrushedToggle(juce::Graphics &g, juce::Rectangle<float> r, bool up, flo
     /* the mount, pixel by pixel */
     const int px0 = (int)std::floor((c.x - Rw - 1.0f) * sc), py0 = (int)std::floor((c.y - Rw - 1.0f) * sc);
     const int n = (int)std::ceil((Rw * 2.0f + 2.0f) * sc) + 1;
-    Image m(Image::ARGB, n, n, true);
+    Image m = swtd::picture(Image::ARGB, n, n, true);
     {
         Image::BitmapData bd(m, Image::BitmapData::writeOnly);
         const float lx = -0.52f, ly = -0.6f, lz = 0.61f;
@@ -353,8 +354,8 @@ public:
         }
         auto &img = cap[on ? 1 : 0];
         if (img.isNull())
-            img = on ? juce::ImageFileFormat::loadFrom(BinaryData::btn_on_png, (size_t)BinaryData::btn_on_pngSize)
-                     : juce::ImageFileFormat::loadFrom(BinaryData::btn_off_png, (size_t)BinaryData::btn_off_pngSize);
+            img = on ? swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::btn_on_png, (size_t)BinaryData::btn_on_pngSize))
+                     : swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::btn_off_png, (size_t)BinaryData::btn_off_pngSize));
         const float k = r / 10.3f;   /* (the picture's cap: 10.3 px round in its 34) */
         g.setOpacity(1.0f);
         g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
@@ -805,13 +806,13 @@ public:
     explicit TubeLight(Panel &p) : panel(p), rng(0x51ee7u)
     {
         setInterceptsMouseClicks(false, false);
-        auto m = juce::ImageFileFormat::loadFrom(BinaryData::tubeglow_png, (size_t)BinaryData::tubeglow_pngSize);
+        auto m = swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::tubeglow_png, (size_t)BinaryData::tubeglow_pngSize));
         if (m.isValid()) {   /* each tube its own share of the light, softly parted (the nearer tube's, mostly) */
             const int w = m.getWidth(), h = m.getHeight();
             juce::Image::BitmapData src(m, juce::Image::BitmapData::readOnly);
             for (int k = 0; k < 3; k++) {
-                light[k] = juce::Image(juce::Image::ARGB, w, h, true);
-                shade[k] = juce::Image(juce::Image::ARGB, w, h, true);
+                light[k] = swtd::picture(juce::Image::ARGB, w, h, true);
+                shade[k] = swtd::picture(juce::Image::ARGB, w, h, true);
             }
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++) {
@@ -961,11 +962,11 @@ public:
     explicit MeshGlow(Panel &p) : panel(p)
     {
         setInterceptsMouseClicks(false, false);
-        auto m = juce::ImageFileFormat::loadFrom(BinaryData::meshglow_png, (size_t)BinaryData::meshglow_pngSize);
+        auto m = swtd::soft(juce::ImageFileFormat::loadFrom(BinaryData::meshglow_png, (size_t)BinaryData::meshglow_pngSize));
         if (m.isValid()) {
             const int w = m.getWidth(), h = m.getHeight();
-            light = juce::Image(juce::Image::ARGB, w, h, true);
-            shade = juce::Image(juce::Image::ARGB, w, h, true);
+            light = swtd::picture(juce::Image::ARGB, w, h, true);
+            shade = swtd::picture(juce::Image::ARGB, w, h, true);
             juce::Image::BitmapData src(m, juce::Image::BitmapData::readOnly);
             juce::Image::BitmapData dl(light, juce::Image::BitmapData::writeOnly), ds(shade, juce::Image::BitmapData::writeOnly);
             for (int y = 0; y < h; y++)
@@ -1589,7 +1590,7 @@ void Panel::paintBackground(juce::Graphics &g, float)
     using namespace juce;
     using R = Rectangle<float>;
     if (pic.isNull())
-        pic = ImageFileFormat::loadFrom(BinaryData::panel_jpg, (size_t)BinaryData::panel_jpgSize);
+        pic = swtd::soft(ImageFileFormat::loadFrom(BinaryData::panel_jpg, (size_t)BinaryData::panel_jpgSize));
     g.setImageResamplingQuality(Graphics::highResamplingQuality);
     g.drawImage(pic, R(0.0f, 0.0f, (float)W, (float)H), RectanglePlacement::stretchToFit);
     const Colour tapeInk(0xffe8e5dc), ink(0xff17181a);
@@ -1630,7 +1631,7 @@ void Panel::paint(juce::Graphics &g)
     }
     if (sharp.remake(background, backgroundScale, full)) {
         backgroundScale = full;
-        background = juce::Image(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
+        background = swtd::picture(juce::Image::RGB, juce::jmax(1, (int)std::ceil(W * full)), juce::jmax(1, (int)std::ceil(H * full)), true);
         juce::Graphics bg(background);
         bg.addTransform(juce::AffineTransform::scale(full));
         paintBackground(bg, full);
